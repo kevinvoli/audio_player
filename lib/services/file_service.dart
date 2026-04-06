@@ -1,8 +1,8 @@
 import 'dart:io';
+import 'package:audio_metadata_reader/audio_metadata_reader.dart';
 import 'package:audio_player/utils/permission.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:just_audio/just_audio.dart';
-import 'package:metadata_god/metadata_god.dart';
 import 'package:flutter/material.dart';
 
 import '../model/song.dart';
@@ -28,22 +28,16 @@ class FileService {
         )
         .toList();
 
-    if (audioFiles.isEmpty) {
-      print("aucun fichier audio trouvé");
-      return;
-    }
+    if (audioFiles.isEmpty) return;
 
     audioService.musics.clear();
 
-    // Charger toutes les métadonnées avant de créer la playlist
     for (final file in audioFiles) {
-      final meta = await MetadataGod.readMetadata(file: file.path);
-      print("le chemin du fichier:${file}");
+      final meta = readMetadata(file, getImage: true);
       final song = Song.fromMetadata(meta, path: file.path);
       audioService.addSongs(song);
     }
 
-    // Stopper le player avant de charger la playlist
     await audioService.player.stop();
 
     final playlist = audioService.musics

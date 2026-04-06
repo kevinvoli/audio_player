@@ -3,16 +3,16 @@ import 'package:audio_player/services/file_service.dart';
 import 'package:audio_player/widget/payer_controls.dart';
 import 'package:flutter/material.dart';
 import 'package:just_audio/just_audio.dart';
-import 'package:metadata_god/metadata_god.dart';
 
 class PlayListPage extends StatefulWidget {
+  const PlayListPage({super.key});
+
   @override
   State<StatefulWidget> createState() => PlayListPageState();
 }
 
 class PlayListPageState extends State<PlayListPage> {
   final audioService = AudioService();
-  Metadata? metadata;
 
   @override
   void initState() {
@@ -40,8 +40,8 @@ class PlayListPageState extends State<PlayListPage> {
         backgroundColor: Theme.of(context).colorScheme.inversePrimary,
         title: Text(
           (musics.isEmpty
-              ? "Artiste unconue"
-              : musics[audioService.currentIndex].artist.toString()),
+              ? "Artiste inconnue"
+              : musics[audioService.currentIndex].artist ?? "Artiste inconnue"),
         ),
       ),
 
@@ -90,7 +90,7 @@ class PlayListPageState extends State<PlayListPage> {
               contentPadding: EdgeInsets.zero,
               dense: true,
               leading: (song.picture != null)
-                  ? Image.memory(song.picture!.data, fit: BoxFit.cover)
+                  ? Image.memory(song.picture!.bytes, fit: BoxFit.cover)
                   : const Icon(Icons.music_note, size: 60),
 
               // ✅ icône dynamique selon l’état actuel

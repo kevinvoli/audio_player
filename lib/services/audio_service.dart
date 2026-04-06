@@ -29,12 +29,8 @@ class AudioService {
   }
 
   void setCurrentIndex(int index) {
-    print("❌index selected: ${index}");
     if (index < 0 || index >= musics.length) return;
-    print("❌index selected apres: ${index}");
-
     currentIndex = index;
-    player.play();
   }
 
   // ------------------------
@@ -43,10 +39,8 @@ class AudioService {
 
   void togglePlayPause() async {
     if (player.playing) {
-      print("❌ en pause 111: ${musics[currentIndex].path}");
       player.pause();
     } else {
-      print("❌ en pause donc play: ${musics[currentIndex].path}");
       player.play();
     }
   }
@@ -73,8 +67,7 @@ class AudioService {
       await player.seek(Duration.zero, index: index);
       await player.play();
     } else {
-      // si tu veux revenir au début
-      await player.seek(Duration.zero, index: 0);
+      togglePlayPause();
     }
   }
 

@@ -11,25 +11,43 @@ class HomePage extends StatefulWidget {
   State<StatefulWidget> createState() => HomePageState();
 }
 
-class HomePageState extends State<HomePage> {
+class HomePageState extends State<HomePage> with TickerProviderStateMixin {
   final audioService = AudioService();
   StreamSubscription<int?>? _indexSubscription;
-  bool isRotating = false;
+  StreamSubscription<bool>? _playingSubscription;
+  late AnimationController _rotationController;
 
   @override
   void initState() {
     super.initState();
+    _rotationController = AnimationController(
+      duration: const Duration(seconds: 10),
+      vsync: this,
+    );
+
+    _playingSubscription = audioService.player.playingStream.listen((playing) {
+      if (!mounted) return;
+      if (playing) {
+        _rotationController.repeat();
+      } else {
+        _rotationController.stop();
+      }
+    });
+
     _indexSubscription = audioService.player.currentIndexStream.listen((i) {
       if (!mounted) return;
       if (i != null && i < audioService.musics.length) {
-        setState(() => audioService.setCurrentIndex(i));
+        audioService.setCurrentIndex(i);
+        setState(() {});
       }
     });
   }
 
   @override
   void dispose() {
+    _rotationController.dispose();
     _indexSubscription?.cancel();
+    _playingSubscription?.cancel();
     super.dispose();
   }
 
@@ -58,20 +76,17 @@ class HomePageState extends State<HomePage> {
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              // ✅ Jaquette animée
-              GestureDetector(
-                onTap: () => setState(() => isRotating = !isRotating),
-                child: AnimatedRotation(
-                  turns: isRotating ? 1 : 0,
-                  duration: const Duration(seconds: 10),
-                  curve: Curves.linear,
-                  child: CircleAvatar(
-                    radius: 100,
-                    backgroundImage: (song?.picture != null)
-                        ? MemoryImage(song!.picture!.data)
-                        : const AssetImage('assets/placeholder.jpg')
-                              as ImageProvider,
-                  ),
+              // Jaquette animée (tourne en continu pendant la lecture)
+              RotationTransition(
+                turns: _rotationController,
+                child: CircleAvatar(
+                  radius: 100,
+                  backgroundImage: (song?.picture != null)
+                      ? MemoryImage(song!.picture!.bytes)
+                      : null,
+                  child: (song?.picture == null)
+                      ? const Icon(Icons.music_note, size: 80, color: Colors.white54)
+                      : null,
                 ),
               ),
               const SizedBox(height: 30),
@@ -90,7 +105,7 @@ class HomePageState extends State<HomePage> {
                 song?.artist ?? 'Artiste inconnu',
                 style: TextStyle(
                   fontSize: 16,
-                  color: Colors.white.withOpacity(0.7),
+                  color: Colors.white.withValues(alpha: 0.7),
                 ),
               ),
               const SizedBox(height: 40),

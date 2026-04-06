@@ -3,6 +3,8 @@ import 'package:audio_player/pages/play_list_page.dart';
 import 'package:flutter/material.dart';
 
 class NavBarWidget extends StatefulWidget {
+  const NavBarWidget({super.key});
+
   @override
   State<StatefulWidget> createState() => NavBarWidgetState();
 }

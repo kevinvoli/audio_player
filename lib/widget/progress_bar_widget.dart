@@ -5,6 +5,8 @@ import 'dart:async';
 class ProgressBar extends StatefulWidget {
   final audioService = AudioService();
 
+  ProgressBar({super.key});
+
   @override
   State<ProgressBar> createState() => _ProgressBarState();
 }

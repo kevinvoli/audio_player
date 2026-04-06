@@ -1,6 +1,4 @@
-import 'dart:typed_data';
-
-import 'package:metadata_god/metadata_god.dart';
+import 'package:audio_metadata_reader/audio_metadata_reader.dart';
 
 class Song {
   final String? title;
@@ -8,15 +6,9 @@ class Song {
   final String? album;
   final String? genre;
   final int? year;
-  final String? albumArtist;
   final int? trackNumber;
-  final int? trackTotal;
-  final int? discNumber;
-  final int? discTotal;
   final int? durationMs;
-  final String? fileSize;
   final Picture? picture;
-
   final String path;
 
   Song({
@@ -26,33 +18,22 @@ class Song {
     this.album,
     this.genre,
     this.year,
-    this.albumArtist,
     this.trackNumber,
-    this.trackTotal,
-    this.discNumber,
-    this.discTotal,
     this.durationMs,
-    this.fileSize,
     this.picture,
   });
 
-  /// 🔄 Convertit un objet [Metadata] de metadata_god en [Song]
-  factory Song.fromMetadata(Metadata meta ,{required String path}) {
+  factory Song.fromMetadata(AudioMetadata meta, {required String path}) {
     return Song(
       path: path,
       title: meta.title,
       artist: meta.artist,
       album: meta.album,
-      genre: meta.genre,
-      year: meta.year,
-      albumArtist: meta.albumArtist,
+      genre: meta.genres.isNotEmpty ? meta.genres.first : null,
+      year: meta.year?.year,
       trackNumber: meta.trackNumber,
-      trackTotal: meta.trackTotal,
-      discNumber: meta.discNumber,
-      discTotal: meta.discTotal,
       durationMs: meta.duration?.inMilliseconds,
-      fileSize: meta.fileSize?.toString(),
-      picture: meta.picture,
+      picture: meta.pictures.isNotEmpty ? meta.pictures.first : null,
     );
   }
 
@@ -60,12 +41,4 @@ class Song {
   String toString() {
     return 'Song(title: $title, artist: $artist, album: $album, durationMs: $durationMs)';
   }
-}
-
-/// Classe représentant la jaquette (cover)
-class PictureData {
-  final Uint8List? bytes;
-  final String? mimeType;
-
-  PictureData({this.bytes, this.mimeType});
 }

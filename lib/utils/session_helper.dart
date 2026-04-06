@@ -1,5 +1,5 @@
 import 'package:audio_session/audio_session.dart';
-import 'package:just_audio/just_audio.dart';
+import 'package:just_audio/just_audio.dart' show AudioPlayer;
 
 Future<void> initAudioSession(AudioPlayer player) async {
   final session = await AudioSession.instance;
@@ -10,12 +10,4 @@ Future<void> initAudioSession(AudioPlayer player) async {
     player.pause();
   });
 
-  // Gestion des erreurs du player
-  player.playerStateStream.listen((state) {
-    if (state.playing) {
-      print("🎶 En lecture");
-    } else if (state.processingState == ProcessingState.idle) {
-      print("⚠️ Player idle, peut nécessiter rechargement");
-    }
-  });
 }

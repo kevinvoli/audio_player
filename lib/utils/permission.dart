@@ -6,9 +6,11 @@ Future<bool> requestStoragePermission(BuildContext context) async {
 
   var status = await Permission.manageExternalStorage.request();
   if (!status.isGranted) {
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text("Permission de stockage refusée")),
-    );
+    if (context.mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text("Permission de stockage refusée")),
+      );
+    }
     await openAppSettings();
     return false;
   }

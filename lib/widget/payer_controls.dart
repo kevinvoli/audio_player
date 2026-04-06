@@ -8,46 +8,48 @@ class PlayerControls extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final audioService = AudioService();
-    print("ma music :  ${audioService.currentSong}");
-    return StreamBuilder(
-      stream: audioService.player.playerStateStream,
-      builder: (context, snapshot) {
-        final playerState = snapshot.data;
-        final playing = playerState?.playing ?? false;
-        final processingState = playerState?.processingState;
+    return StreamBuilder<SequenceState?>(
+      stream: audioService.player.sequenceStateStream,
+      builder: (context, seqSnapshot) {
+        final hasPrevious = audioService.player.hasPrevious;
+        final hasNext = audioService.player.hasNext;
 
-        final isLoading =
-            processingState == ProcessingState.loading ||
-            processingState == ProcessingState.buffering;
+        return StreamBuilder<PlayerState>(
+          stream: audioService.player.playerStateStream,
+          builder: (context, snapshot) {
+            final playerState = snapshot.data;
+            final playing = playerState?.playing ?? false;
+            final processingState = playerState?.processingState;
 
-        return Row(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            IconButton(
-              onPressed: audioService.player.hasPrevious
-                  ? audioService.seekToPrevious
-                  : null,
-              icon: const Icon(Icons.skip_previous, size: 40),
-            ),
+            final isLoading =
+                processingState == ProcessingState.loading ||
+                processingState == ProcessingState.buffering;
 
-            // Bouton Play/Pause avec synchronisation réelle
-            IconButton(
-              onPressed: isLoading
-                  ? null
-                  : () => audioService.togglePlayPause(),
-              icon: Icon(
-                playing ? Icons.pause_circle : Icons.play_circle,
-                size: 60,
-              ),
-            ),
+            return Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                IconButton(
+                  onPressed: hasPrevious ? audioService.seekToPrevious : null,
+                  icon: const Icon(Icons.skip_previous, size: 40),
+                ),
 
-            IconButton(
-              onPressed: audioService.player.hasNext
-                  ? audioService.seekToNext
-                  : null,
-              icon: const Icon(Icons.skip_next, size: 40),
-            ),
-          ],
+                IconButton(
+                  onPressed: isLoading
+                      ? null
+                      : () => audioService.togglePlayPause(),
+                  icon: Icon(
+                    playing ? Icons.pause_circle : Icons.play_circle,
+                    size: 60,
+                  ),
+                ),
+
+                IconButton(
+                  onPressed: hasNext ? audioService.seekToNext : null,
+                  icon: const Icon(Icons.skip_next, size: 40),
+                ),
+              ],
+            );
+          },
         );
       },
     );
