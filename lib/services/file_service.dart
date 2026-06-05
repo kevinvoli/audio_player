@@ -7,6 +7,7 @@ import 'package:flutter/material.dart';
 
 import '../model/song.dart';
 import 'audio_service.dart';
+import 'persistence_service.dart';
 
 class FileService {
   static Future<void> pickMultipleFiles(BuildContext context) async {
@@ -45,6 +46,9 @@ class FileService {
         .toList();
 
     await audioService.player.setAudioSources(playlist);
+    await PersistenceService.savePlaylist(audioService.musics.map((s) => s.path).toList());
+    await PersistenceService.saveCurrentIndex(0);
+    await PersistenceService.savePosition(Duration.zero);
     debugPrint("✅ ${playlist.length} fichiers audio chargés !");
   }
 }

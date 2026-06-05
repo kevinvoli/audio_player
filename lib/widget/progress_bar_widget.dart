@@ -117,7 +117,8 @@ class _ProgressBarState extends State<ProgressBar> {
   }
 
   double _calcLoopMarker(Duration mark, Duration total, BuildContext context) {
-    final width = MediaQuery.of(context).size.width - 40; // padding global
+    if (total.inMilliseconds == 0) return 0;
+    final width = MediaQuery.of(context).size.width - 40;
     final percent = mark.inMilliseconds / total.inMilliseconds;
     return width * percent;
   }
