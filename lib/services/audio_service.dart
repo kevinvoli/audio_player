@@ -15,6 +15,8 @@ class AudioService {
   List<Song> musics = [];
   int currentIndex = 0;
 
+  int? get androidSessionId => Platform.isAndroid ? player.androidAudioSessionId : null;
+
   // Méthode itile
 
   void setMusics(List<Song> songs) {

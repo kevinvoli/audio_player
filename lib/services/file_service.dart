@@ -1,5 +1,6 @@
 import 'dart:io';
 import 'package:audio_metadata_reader/audio_metadata_reader.dart';
+import 'package:audio_player/utils/lrc_parser.dart';
 import 'package:audio_player/utils/permission.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:just_audio/just_audio.dart';
@@ -18,15 +19,11 @@ class FileService {
     if (selectedDirectory == null) return;
 
     final directory = Directory(selectedDirectory);
+    const _supported = {'.mp3', '.wav', '.m4a', '.flac', '.ogg', '.opus', '.aac'};
     final audioFiles = directory
         .listSync()
         .whereType<File>()
-        .where(
-          (f) =>
-              f.path.endsWith('.mp3') ||
-              f.path.endsWith('.wav') ||
-              f.path.endsWith('.m4a'),
-        )
+        .where((f) => _supported.any((ext) => f.path.toLowerCase().endsWith(ext)))
         .toList();
 
     if (audioFiles.isEmpty) return;
@@ -35,7 +32,19 @@ class FileService {
 
     for (final file in audioFiles) {
       final meta = readMetadata(file, getImage: true);
-      final song = Song.fromMetadata(meta, path: file.path);
+
+      List<LrcLine>? lyrics;
+      final lrcPath = file.path.replaceAll(RegExp(r'\.[^.]+$'), '.lrc');
+      final lrcFile = File(lrcPath);
+      if (await lrcFile.exists()) {
+        try {
+          final content = await lrcFile.readAsString();
+          final parsed = LrcParser.parse(content);
+          if (parsed.isNotEmpty) lyrics = parsed;
+        } catch (_) {}
+      }
+
+      final song = Song.fromMetadata(meta, path: file.path, lyrics: lyrics);
       audioService.addSongs(song);
     }
 

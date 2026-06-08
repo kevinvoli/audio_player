@@ -1,8 +1,11 @@
+import 'package:audio_player/database/playlist_dao.dart';
 import 'package:audio_player/model/song.dart';
 import 'package:audio_player/services/audio_service.dart';
+import 'package:audio_player/services/favorites_service.dart';
 import 'package:audio_player/services/file_service.dart';
 import 'package:audio_player/services/persistence_service.dart';
 import 'package:audio_player/widget/payer_controls.dart';
+import 'package:audio_player/widget/pulsing_bars_widget.dart';
 import 'package:flutter/material.dart';
 import 'package:just_audio/just_audio.dart';
 
@@ -21,7 +24,67 @@ class PlayListPageState extends State<PlayListPage> {
   String _searchQuery = '';
   SortMode _sortMode = SortMode.byDefault;
   bool _isSearching = false;
+  bool _favoritesOnly = false;
+  Set<String> _favorites = {};
   final TextEditingController _searchController = TextEditingController();
+
+  @override
+  void initState() {
+    super.initState();
+    _loadFavorites();
+  }
+
+  Future<void> _loadFavorites() async {
+    final favs = await FavoritesService.getAll();
+    if (mounted) setState(() => _favorites = favs);
+  }
+
+  Future<void> _toggleFavorite(String path) async {
+    await FavoritesService.toggle(path);
+    await _loadFavorites();
+  }
+
+  Future<void> _addToPlaylist(Song song) async {
+    final playlists = await PlaylistDao.getAllPlaylists();
+    if (!mounted) return;
+
+    if (playlists.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text("Créez d'abord une playlist dans l'onglet Playlists")),
+      );
+      return;
+    }
+
+    await showModalBottomSheet(
+      context: context,
+      builder: (_) => Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          const Padding(
+            padding: EdgeInsets.all(16),
+            child: Text("Ajouter à une playlist",
+                style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
+          ),
+          const Divider(height: 1),
+          ...playlists.map((p) => ListTile(
+                leading: const Icon(Icons.playlist_add),
+                title: Text(p.name),
+                subtitle: Text("${p.songPaths.length} morceau${p.songPaths.length != 1 ? 'x' : ''}"),
+                onTap: () async {
+                  await PlaylistDao.addSong(p.id!, song.path);
+                  if (mounted) {
+                    Navigator.pop(context);
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      SnackBar(content: Text("Ajouté à « ${p.name} »")),
+                    );
+                  }
+                },
+              )),
+          const SizedBox(height: 8),
+        ],
+      ),
+    );
+  }
 
   Future<void> _loadSongs() async {
     setState(() => _isLoading = true);
@@ -31,6 +94,10 @@ class PlayListPageState extends State<PlayListPage> {
 
   List<Song> get _filteredMusics {
     var list = List<Song>.from(audioService.musics);
+
+    if (_favoritesOnly) {
+      list = list.where((s) => _favorites.contains(s.path)).toList();
+    }
 
     if (_searchQuery.isNotEmpty) {
       final q = _searchQuery.toLowerCase();
@@ -80,6 +147,12 @@ class PlayListPageState extends State<PlayListPage> {
     await PersistenceService.savePlaylist(audioService.musics.map((s) => s.path).toList());
     setState(() {});
   }
+
+  Widget _artPlaceholder(BuildContext context) => Container(
+    width: 48, height: 48,
+    color: Theme.of(context).colorScheme.primaryContainer,
+    child: const Icon(Icons.music_note, size: 24),
+  );
 
   Widget _buildEmptyState() {
     return Center(
@@ -134,6 +207,14 @@ class PlayListPageState extends State<PlayListPage> {
               ),
         actions: [
           if (musics.isNotEmpty) ...[
+            IconButton(
+              icon: Icon(
+                _favoritesOnly ? Icons.favorite : Icons.favorite_border,
+                color: _favoritesOnly ? Colors.red : null,
+              ),
+              tooltip: _favoritesOnly ? "Tous les morceaux" : "Favoris uniquement",
+              onPressed: () => setState(() => _favoritesOnly = !_favoritesOnly),
+            ),
             IconButton(
               icon: Icon(_isSearching ? Icons.close : Icons.search),
               onPressed: () {
@@ -247,12 +328,13 @@ class PlayListPageState extends State<PlayListPage> {
                 leading: ClipRRect(
                   borderRadius: BorderRadius.circular(4),
                   child: (song.picture != null)
-                      ? Image.memory(song.picture!.bytes, width: 48, height: 48, fit: BoxFit.cover)
-                      : Container(
+                      ? Image.memory(
+                          song.picture!.bytes,
                           width: 48, height: 48,
-                          color: Theme.of(context).colorScheme.primaryContainer,
-                          child: const Icon(Icons.music_note),
-                        ),
+                          fit: BoxFit.cover,
+                          errorBuilder: (_, __, ___) => _artPlaceholder(context),
+                        )
+                      : _artPlaceholder(context),
                 ),
                 title: Text(
                   song.title ?? "Sans titre",
@@ -268,14 +350,39 @@ class PlayListPageState extends State<PlayListPage> {
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                 ),
-                trailing: Icon(
-                  isCurrent
-                      ? (playing ? Icons.pause_circle : Icons.play_circle)
-                      : Icons.play_arrow_rounded,
-                  size: 36,
-                  color: isCurrent ? Theme.of(context).colorScheme.primary : null,
+                trailing: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    IconButton(
+                      padding: EdgeInsets.zero,
+                      constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
+                      icon: Icon(
+                        _favorites.contains(song.path) ? Icons.favorite : Icons.favorite_border,
+                        size: 20,
+                        color: _favorites.contains(song.path) ? Colors.red : Colors.grey,
+                      ),
+                      onPressed: () => _toggleFavorite(song.path),
+                    ),
+                    SizedBox(
+                      width: 36,
+                      height: 36,
+                      child: isCurrent && playing
+                          ? Center(
+                              child: PulsingBarsWidget(
+                                color: Theme.of(context).colorScheme.primary,
+                                size: 28,
+                              ),
+                            )
+                          : Icon(
+                              isCurrent ? Icons.play_circle : Icons.play_arrow_rounded,
+                              size: 36,
+                              color: isCurrent ? Theme.of(context).colorScheme.primary : null,
+                            ),
+                    ),
+                  ],
                 ),
                 onTap: () => audioService.seekToIndex(realIndex),
+                onLongPress: () => _addToPlaylist(song),
               );
             },
           );

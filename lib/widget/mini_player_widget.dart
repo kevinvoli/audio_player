@@ -7,6 +7,12 @@ class MiniPlayerWidget extends StatelessWidget {
 
   const MiniPlayerWidget({super.key, required this.onTap});
 
+  Widget _placeholder(BuildContext context) => Container(
+    width: 44, height: 44,
+    color: Theme.of(context).colorScheme.primaryContainer,
+    child: const Icon(Icons.music_note, size: 22),
+  );
+
   @override
   Widget build(BuildContext context) {
     final audioService = AudioService();
@@ -60,12 +66,13 @@ class MiniPlayerWidget extends StatelessWidget {
                         ClipRRect(
                           borderRadius: BorderRadius.circular(6),
                           child: (song?.picture != null)
-                              ? Image.memory(song!.picture!.bytes, width: 44, height: 44, fit: BoxFit.cover)
-                              : Container(
+                              ? Image.memory(
+                                  song!.picture!.bytes,
                                   width: 44, height: 44,
-                                  color: Theme.of(context).colorScheme.primaryContainer,
-                                  child: const Icon(Icons.music_note, size: 24),
-                                ),
+                                  fit: BoxFit.cover,
+                                  errorBuilder: (_, __, ___) => _placeholder(context),
+                                )
+                              : _placeholder(context),
                         ),
                         const SizedBox(width: 12),
 
