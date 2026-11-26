@@ -1,16 +1,21 @@
-# audio_player
+# v-lecteur
 
-A new Flutter project.
+Lecteur audio Flutter local : lecture de fichiers depuis un dossier, files d'attente, playlists, paroles synchronisées (.lrc).
 
-## Getting Started
+## Environnement
 
-This project is a starting point for a Flutter application.
+- Flutter 3.33.0-1.0.pre.288 (canal **master**), Dart 3.9.0-172.0.dev.
+- Attention : c'est un build du canal master, installé dans un dossier au nom trompeur (`flutter_windows_3.16.0-stable`). Il doit être remplacé par un Flutter **stable** dès que possible (voir `docs/plans/07-qualite-tests-outillage.md`).
 
-A few resources to get you started if this is your first Flutter project:
+## Commandes
 
-- [Lab: Write your first Flutter app](https://docs.flutter.dev/get-started/codelab)
-- [Cookbook: Useful Flutter samples](https://docs.flutter.dev/cookbook)
+```bash
+flutter pub get
+flutter run
+flutter analyze
+flutter test
+```
 
-For help getting started with Flutter development, view the
-[online documentation](https://docs.flutter.dev/), which offers tutorials,
-samples, guidance on mobile development, and a full API reference.
+## Documentation
+
+Plans d'amélioration : [docs/plans/00-index.md](docs/plans/00-index.md).

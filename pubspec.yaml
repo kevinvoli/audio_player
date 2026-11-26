@@ -1,5 +1,5 @@
 name: audio_player
-description: "A new Flutter project."
+description: "v-lecteur — lecteur audio local Flutter."
 # The following line prevents the package from being accidentally published to
 # pub.dev using `flutter pub publish`. This is preferred for private packages.
 publish_to: 'none' # Remove this line if you wish to publish to pub.dev
@@ -31,16 +31,16 @@ dependencies:
   flutter:
     sdk: flutter
 
-  # The following adds the Cupertino Icons font to your application.
-  # Use with the CupertinoIcons class for iOS style icons.
-  cupertino_icons: ^1.0.8
-  just_audio: ^0.10.5
+  just_audio: ^0.10.6
   path_provider: ^2.1.2
-  permission_handler: ^11.0.1
-  file_picker: ^8.0.2
-  audio_session: ^0.1.18
+  # 13.x exige AGP 9, Kotlin 2.3 et compileSdk 37 (projet : AGP 8.9.1, Kotlin 2.1.0)
+  permission_handler: ^12.0.3
+  # 13.x exige Dart >= 3.10 (SDK installé : 3.9.0-dev)
+  file_picker: ^11.0.3
+  # 0.2.x impose minSdk 24 (projet : 21)
+  audio_session: ^0.1.25
   path: ^1.9.1
-  audio_metadata_reader: ^1.4.2
+  audio_metadata_reader: ^1.8.1
   shared_preferences: ^2.2.2
   palette_generator: ^0.3.3
   sqflite: ^2.3.2
@@ -55,7 +55,7 @@ dev_dependencies:
   # activated in the `analysis_options.yaml` file located at the root of your
   # package. See that file for information about deactivating specific lint
   # rules and activating additional ones.
-  flutter_lints: ^5.0.0
+  flutter_lints: ^6.0.0
 
 # For information on the generic Dart part of this file, see the
 # following page: https://dart.dev/tools/pub/pubspec

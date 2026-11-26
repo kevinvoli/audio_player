@@ -15,7 +15,7 @@ class FileService {
     final audioService = AudioService();
     if (!await requestStoragePermission(context)) return;
 
-    String? selectedDirectory = await FilePicker.platform.getDirectoryPath();
+    String? selectedDirectory = await FilePicker.getDirectoryPath();
     if (selectedDirectory == null) return;
 
     final directory = Directory(selectedDirectory);
