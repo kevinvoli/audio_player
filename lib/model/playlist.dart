@@ -12,14 +12,14 @@ class Playlist {
   });
 
   Map<String, dynamic> toMap() => {
-        'id': id,
-        'name': name,
-        'created_at': createdAt.millisecondsSinceEpoch,
-      };
+    'id': id,
+    'name': name,
+    'created_at': createdAt.millisecondsSinceEpoch,
+  };
 
   factory Playlist.fromMap(Map<String, dynamic> map) => Playlist(
-        id: map['id'] as int?,
-        name: map['name'] as String,
-        createdAt: DateTime.fromMillisecondsSinceEpoch(map['created_at'] as int),
-      );
+    id: map['id'] as int?,
+    name: map['name'] as String,
+    createdAt: DateTime.fromMillisecondsSinceEpoch(map['created_at'] as int),
+  );
 }

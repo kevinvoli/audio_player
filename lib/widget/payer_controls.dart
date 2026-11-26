@@ -24,6 +24,7 @@ class PlayerControls extends StatelessWidget {
             final isLoading =
                 processingState == ProcessingState.loading ||
                 processingState == ProcessingState.buffering;
+            final completed = processingState == ProcessingState.completed;
 
             return Row(
               mainAxisAlignment: MainAxisAlignment.center,
@@ -38,7 +39,11 @@ class PlayerControls extends StatelessWidget {
                       ? null
                       : () => audioService.togglePlayPause(),
                   icon: Icon(
-                    playing ? Icons.pause_circle : Icons.play_circle,
+                    completed
+                        ? Icons.replay
+                        : playing
+                        ? Icons.pause_circle
+                        : Icons.play_circle,
                     size: 60,
                   ),
                 ),

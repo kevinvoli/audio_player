@@ -9,5 +9,4 @@ Future<void> initAudioSession(AudioPlayer player) async {
   session.becomingNoisyEventStream.listen((_) {
     player.pause();
   });
-
 }

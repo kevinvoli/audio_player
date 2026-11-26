@@ -42,13 +42,21 @@ class PlaylistDao {
 
   static Future<void> renamePlaylist(int id, String newName) async {
     final db = await DatabaseHelper.database;
-    await db.update('playlists', {'name': newName},
-        where: 'id = ?', whereArgs: [id]);
+    await db.update(
+      'playlists',
+      {'name': newName},
+      where: 'id = ?',
+      whereArgs: [id],
+    );
   }
 
   static Future<void> deletePlaylist(int id) async {
     final db = await DatabaseHelper.database;
-    await db.delete('playlist_songs', where: 'playlist_id = ?', whereArgs: [id]);
+    await db.delete(
+      'playlist_songs',
+      where: 'playlist_id = ?',
+      whereArgs: [id],
+    );
     await db.delete('playlists', where: 'id = ?', whereArgs: [id]);
   }
 

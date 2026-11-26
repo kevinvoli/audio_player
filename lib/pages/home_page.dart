@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'package:audio_player/model/song.dart';
 import 'package:audio_player/pages/equalizer_page.dart';
 import 'package:audio_player/utils/lrc_parser.dart';
 import 'package:audio_player/widget/progress_bar_widget.dart';
@@ -50,10 +51,10 @@ class HomePageState extends State<HomePage> with TickerProviderStateMixin {
       vsync: this,
     );
 
-    _gradientTopAnimation = ColorTween(
-      begin: Colors.deepPurple,
-      end: Colors.deepPurple,
-    ).animate(CurvedAnimation(parent: _colorController, curve: Curves.easeInOut));
+    _gradientTopAnimation =
+        ColorTween(begin: Colors.deepPurple, end: Colors.deepPurple).animate(
+          CurvedAnimation(parent: _colorController, curve: Curves.easeInOut),
+        );
 
     _playingSubscription = audioService.player.playingStream.listen((playing) {
       if (!mounted) return;
@@ -67,13 +68,10 @@ class HomePageState extends State<HomePage> with TickerProviderStateMixin {
     _indexSubscription = audioService.player.currentIndexStream.listen((i) {
       if (!mounted) return;
       if (i != null && i < audioService.musics.length) {
-        audioService.setCurrentIndex(i);
-        _lastLyricIndex = -1;
-        _showLyrics = false;
-        setState(() {});
-        _extractColor();
+        _onSongChanged(audioService.musics[i]);
       }
     });
+    audioService.queueRevision.addListener(_onQueueChanged);
 
     _positionSubscription = audioService.player.positionStream.listen((pos) {
       if (!mounted || !_showLyrics) return;
@@ -88,8 +86,19 @@ class HomePageState extends State<HomePage> with TickerProviderStateMixin {
     });
 
     if (audioService.musics.isNotEmpty) {
-      _extractColor();
+      _extractColor(audioService.currentSong);
     }
+  }
+
+  void _onQueueChanged() {
+    if (mounted) _onSongChanged(audioService.currentSong);
+  }
+
+  void _onSongChanged(Song? song) {
+    _lastLyricIndex = -1;
+    _showLyrics = false;
+    setState(() {});
+    _extractColor(song);
   }
 
   int _currentLyricIndex(Duration position, List<LrcLine> lyrics) {
@@ -110,8 +119,11 @@ class HomePageState extends State<HomePage> with TickerProviderStateMixin {
     if (!_lyricsScrollController.hasClients || index < 0) return;
     const itemHeight = 40.0;
     const viewHeight = 200.0;
-    final targetOffset = (index * itemHeight - (viewHeight / 2 - itemHeight / 2))
-        .clamp(0.0, _lyricsScrollController.position.maxScrollExtent);
+    final targetOffset =
+        (index * itemHeight - (viewHeight / 2 - itemHeight / 2)).clamp(
+          0.0,
+          _lyricsScrollController.position.maxScrollExtent,
+        );
     _lyricsScrollController.animateTo(
       targetOffset,
       duration: const Duration(milliseconds: 300),
@@ -119,8 +131,7 @@ class HomePageState extends State<HomePage> with TickerProviderStateMixin {
     );
   }
 
-  Future<void> _extractColor() async {
-    final song = audioService.currentSong;
+  Future<void> _extractColor(Song? song) async {
     if (song?.picture == null) {
       _animateTo(Colors.deepPurple);
       return;
@@ -135,7 +146,8 @@ class HomePageState extends State<HomePage> with TickerProviderStateMixin {
         MemoryImage(bytes),
         maximumColorCount: 8,
       );
-      final color = palette.dominantColor?.color ??
+      final color =
+          palette.dominantColor?.color ??
           palette.vibrantColor?.color ??
           Colors.deepPurple;
       _animateTo(color);
@@ -148,10 +160,10 @@ class HomePageState extends State<HomePage> with TickerProviderStateMixin {
     if (!mounted) return;
     _previousColor = _dominantColor;
     _dominantColor = target;
-    _gradientTopAnimation = ColorTween(
-      begin: _previousColor,
-      end: _dominantColor,
-    ).animate(CurvedAnimation(parent: _colorController, curve: Curves.easeInOut));
+    _gradientTopAnimation =
+        ColorTween(begin: _previousColor, end: _dominantColor).animate(
+          CurvedAnimation(parent: _colorController, curve: Curves.easeInOut),
+        );
     _colorController.forward(from: 0);
     setState(() {});
   }
@@ -161,6 +173,7 @@ class HomePageState extends State<HomePage> with TickerProviderStateMixin {
     _rotationController.dispose();
     _colorController.dispose();
     _lyricsScrollController.dispose();
+    audioService.queueRevision.removeListener(_onQueueChanged);
     _indexSubscription?.cancel();
     _playingSubscription?.cancel();
     _positionSubscription?.cancel();
@@ -169,8 +182,6 @@ class HomePageState extends State<HomePage> with TickerProviderStateMixin {
 
   @override
   Widget build(BuildContext context) {
-    final song = audioService.currentSong;
-
     return Scaffold(
       backgroundColor: Colors.black,
       appBar: AppBar(
@@ -203,9 +214,17 @@ class HomePageState extends State<HomePage> with TickerProviderStateMixin {
                 end: Alignment.bottomCenter,
               ),
             ),
-            child: audioService.musics.isEmpty
-                ? _buildEmptyState(context)
-                : _buildPlayer(context, song),
+            child: ValueListenableBuilder<bool>(
+              valueListenable: audioService.isRestoring,
+              builder: (context, restoring, _) {
+                if (restoring) {
+                  return const Center(child: CircularProgressIndicator());
+                }
+                return audioService.musics.isEmpty
+                    ? _buildEmptyState(context)
+                    : _buildPlayer(context, audioService.currentSong);
+              },
+            ),
           );
         },
       ),
@@ -217,17 +236,28 @@ class HomePageState extends State<HomePage> with TickerProviderStateMixin {
       child: Column(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
-          Icon(Icons.music_off, size: 80, color: Colors.white.withValues(alpha: 0.3)),
+          Icon(
+            Icons.music_off,
+            size: 80,
+            color: Colors.white.withValues(alpha: 0.3),
+          ),
           const SizedBox(height: 20),
           const Text(
             "Aucune musique chargée",
-            style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold, color: Colors.white),
+            style: TextStyle(
+              fontSize: 20,
+              fontWeight: FontWeight.bold,
+              color: Colors.white,
+            ),
           ),
           const SizedBox(height: 8),
           Text(
             "Allez dans la Playlist pour charger un dossier",
             textAlign: TextAlign.center,
-            style: TextStyle(fontSize: 14, color: Colors.white.withValues(alpha: 0.6)),
+            style: TextStyle(
+              fontSize: 14,
+              color: Colors.white.withValues(alpha: 0.6),
+            ),
           ),
           const SizedBox(height: 30),
           ElevatedButton.icon(
@@ -328,9 +358,9 @@ class HomePageState extends State<HomePage> with TickerProviderStateMixin {
             onHorizontalDragEnd: (details) {
               final v = details.primaryVelocity ?? 0;
               if (v < -300) {
-                audioService.player.seekToNext();
+                audioService.seekToNext();
               } else if (v > 300) {
-                audioService.player.seekToPrevious();
+                audioService.seekToPrevious();
               }
             },
             child: AnimatedSwitcher(
@@ -352,7 +382,9 @@ class HomePageState extends State<HomePage> with TickerProviderStateMixin {
                 ),
                 const SizedBox(width: 4),
                 Text(
-                  _showLyrics ? "Taper pour voir la pochette" : "Taper pour voir les paroles",
+                  _showLyrics
+                      ? "Taper pour voir la pochette"
+                      : "Taper pour voir les paroles",
                   style: const TextStyle(fontSize: 11, color: Colors.white38),
                 ),
               ],
@@ -363,12 +395,19 @@ class HomePageState extends State<HomePage> with TickerProviderStateMixin {
           Text(
             song?.title ?? 'Titre inconnu',
             textAlign: TextAlign.center,
-            style: const TextStyle(fontSize: 22, fontWeight: FontWeight.bold, color: Colors.white),
+            style: const TextStyle(
+              fontSize: 22,
+              fontWeight: FontWeight.bold,
+              color: Colors.white,
+            ),
           ),
           const SizedBox(height: 4),
           Text(
             song?.artist ?? 'Artiste inconnu',
-            style: TextStyle(fontSize: 15, color: Colors.white.withValues(alpha: 0.7)),
+            style: TextStyle(
+              fontSize: 15,
+              color: Colors.white.withValues(alpha: 0.7),
+            ),
           ),
           const SizedBox(height: 20),
           ProgressBar(),

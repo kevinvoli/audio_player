@@ -25,15 +25,28 @@ class NavBarWidgetState extends State<NavBarWidget> {
   @override
   Widget build(BuildContext context) {
     final audioService = AudioService();
-    final showMini = (currentPageIndex == 1 || currentPageIndex == 2) &&
+
+    return ListenableBuilder(
+      listenable: Listenable.merge([
+        audioService.isRestoring,
+        audioService.queueRevision,
+      ]),
+      builder: (context, _) => _buildScaffold(audioService),
+    );
+  }
+
+  Widget _buildScaffold(AudioService audioService) {
+    final showMini =
+        (currentPageIndex == 1 || currentPageIndex == 2) &&
         audioService.musics.isNotEmpty;
 
     return Scaffold(
-      body: AnimatedSwitcher(
-        duration: const Duration(milliseconds: 200),
-        transitionBuilder: (child, animation) =>
-            FadeTransition(opacity: animation, child: child),
-        child: _pages[currentPageIndex],
+      body: IndexedStack(
+        index: currentPageIndex,
+        children: [
+          for (var i = 0; i < _pages.length; i++)
+            TickerMode(enabled: i == currentPageIndex, child: _pages[i]),
+        ],
       ),
       bottomNavigationBar: Column(
         mainAxisSize: MainAxisSize.min,
@@ -41,7 +54,9 @@ class NavBarWidgetState extends State<NavBarWidget> {
           if (showMini)
             MiniPlayerWidget(onTap: () => setState(() => currentPageIndex = 0)),
           NavigationBar(
-            selectedIndex: currentPageIndex > 2 ? currentPageIndex : currentPageIndex,
+            selectedIndex: currentPageIndex > 2
+                ? currentPageIndex
+                : currentPageIndex,
             onDestinationSelected: (int index) {
               if (index == 3) {
                 toggleTheme();
@@ -51,22 +66,27 @@ class NavBarWidgetState extends State<NavBarWidget> {
             },
             destinations: <Widget>[
               const NavigationDestination(
-                  icon: Icon(Icons.home_outlined),
-                  selectedIcon: Icon(Icons.home),
-                  label: "Lecture"),
+                icon: Icon(Icons.home_outlined),
+                selectedIcon: Icon(Icons.home),
+                label: "Lecture",
+              ),
               const NavigationDestination(
-                  icon: Icon(Icons.library_music_outlined),
-                  selectedIcon: Icon(Icons.library_music),
-                  label: "Ma Musique"),
+                icon: Icon(Icons.library_music_outlined),
+                selectedIcon: Icon(Icons.library_music),
+                label: "Ma Musique",
+              ),
               const NavigationDestination(
-                  icon: Icon(Icons.playlist_play_outlined),
-                  selectedIcon: Icon(Icons.playlist_play),
-                  label: "Playlists"),
+                icon: Icon(Icons.playlist_play_outlined),
+                selectedIcon: Icon(Icons.playlist_play),
+                label: "Playlists",
+              ),
               NavigationDestination(
                 icon: ValueListenableBuilder<ThemeMode>(
                   valueListenable: themeModeNotifier,
                   builder: (_, mode, __) => Icon(
-                    mode == ThemeMode.dark ? Icons.light_mode_outlined : Icons.dark_mode_outlined,
+                    mode == ThemeMode.dark
+                        ? Icons.light_mode_outlined
+                        : Icons.dark_mode_outlined,
                   ),
                 ),
                 selectedIcon: ValueListenableBuilder<ThemeMode>(

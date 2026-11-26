@@ -16,12 +16,12 @@ class EqualizerBand {
   });
 
   factory EqualizerBand.fromMap(Map<String, dynamic> m) => EqualizerBand(
-        index: m['index'] as int,
-        centerFreqMilliHz: m['centerFreq'] as int,
-        levelMillibels: m['level'] as int,
-        minLevel: m['minLevel'] as int,
-        maxLevel: m['maxLevel'] as int,
-      );
+    index: m['index'] as int,
+    centerFreqMilliHz: m['centerFreq'] as int,
+    levelMillibels: m['level'] as int,
+    minLevel: m['minLevel'] as int,
+    maxLevel: m['maxLevel'] as int,
+  );
 
   String get freqLabel {
     final hz = centerFreqMilliHz / 1000;
@@ -58,9 +58,7 @@ class EqualizerService {
 
   static Future<List<Map<String, dynamic>>> getPresets() async {
     final raw = await _channel.invokeMethod<List>('getPresets');
-    return raw!
-        .map((p) => Map<String, dynamic>.from(p as Map))
-        .toList();
+    return raw!.map((p) => Map<String, dynamic>.from(p as Map)).toList();
   }
 
   static Future<void> usePreset(int preset) =>

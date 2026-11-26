@@ -26,7 +26,11 @@ class Song {
     this.lyrics,
   });
 
-  factory Song.fromMetadata(AudioMetadata meta, {required String path, List<LrcLine>? lyrics}) {
+  factory Song.fromMetadata(
+    AudioMetadata meta, {
+    required String path,
+    List<LrcLine>? lyrics,
+  }) {
     return Song(
       path: path,
       title: meta.title,

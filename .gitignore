@@ -48,3 +48,4 @@ app.*.map.json
 # Claude Code (config locale)
 .claude/settings.local.json
 .claude/worktrees/
+.claude/agent-memory/

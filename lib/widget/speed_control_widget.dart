@@ -31,11 +31,20 @@ class SpeedControlWidget extends StatelessWidget {
                   title: Text(
                     speed == 1.0 ? "Normal (1x)" : _speedLabel(speed),
                     style: TextStyle(
-                      fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
-                      color: isSelected ? Theme.of(context).colorScheme.primary : null,
+                      fontWeight: isSelected
+                          ? FontWeight.bold
+                          : FontWeight.normal,
+                      color: isSelected
+                          ? Theme.of(context).colorScheme.primary
+                          : null,
                     ),
                   ),
-                  trailing: isSelected ? Icon(Icons.check, color: Theme.of(context).colorScheme.primary) : null,
+                  trailing: isSelected
+                      ? Icon(
+                          Icons.check,
+                          color: Theme.of(context).colorScheme.primary,
+                        )
+                      : null,
                   onTap: () {
                     AudioService().player.setSpeed(speed);
                     Navigator.pop(context);
@@ -62,8 +71,13 @@ class SpeedControlWidget extends StatelessWidget {
         return TextButton.icon(
           onPressed: () => _showSpeedSheet(context, speed),
           icon: const Icon(Icons.speed, size: 18, color: Colors.white70),
-          label: Text(label, style: const TextStyle(color: Colors.white70, fontSize: 13)),
-          style: TextButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 8)),
+          label: Text(
+            label,
+            style: const TextStyle(color: Colors.white70, fontSize: 13),
+          ),
+          style: TextButton.styleFrom(
+            padding: const EdgeInsets.symmetric(horizontal: 8),
+          ),
         );
       },
     );

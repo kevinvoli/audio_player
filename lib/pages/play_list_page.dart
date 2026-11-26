@@ -3,7 +3,6 @@ import 'package:audio_player/model/song.dart';
 import 'package:audio_player/services/audio_service.dart';
 import 'package:audio_player/services/favorites_service.dart';
 import 'package:audio_player/services/file_service.dart';
-import 'package:audio_player/services/persistence_service.dart';
 import 'package:audio_player/widget/payer_controls.dart';
 import 'package:audio_player/widget/pulsing_bars_widget.dart';
 import 'package:flutter/material.dart';
@@ -50,7 +49,9 @@ class PlayListPageState extends State<PlayListPage> {
 
     if (playlists.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text("Créez d'abord une playlist dans l'onglet Playlists")),
+        const SnackBar(
+          content: Text("Créez d'abord une playlist dans l'onglet Playlists"),
+        ),
       );
       return;
     }
@@ -62,24 +63,30 @@ class PlayListPageState extends State<PlayListPage> {
         children: [
           const Padding(
             padding: EdgeInsets.all(16),
-            child: Text("Ajouter à une playlist",
-                style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
+            child: Text(
+              "Ajouter à une playlist",
+              style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
+            ),
           ),
           const Divider(height: 1),
-          ...playlists.map((p) => ListTile(
-                leading: const Icon(Icons.playlist_add),
-                title: Text(p.name),
-                subtitle: Text("${p.songPaths.length} morceau${p.songPaths.length != 1 ? 'x' : ''}"),
-                onTap: () async {
-                  await PlaylistDao.addSong(p.id!, song.path);
-                  if (mounted) {
-                    Navigator.pop(context);
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      SnackBar(content: Text("Ajouté à « ${p.name} »")),
-                    );
-                  }
-                },
-              )),
+          ...playlists.map(
+            (p) => ListTile(
+              leading: const Icon(Icons.playlist_add),
+              title: Text(p.name),
+              subtitle: Text(
+                "${p.songPaths.length} morceau${p.songPaths.length != 1 ? 'x' : ''}",
+              ),
+              onTap: () async {
+                await PlaylistDao.addSong(p.id!, song.path);
+                if (mounted) {
+                  Navigator.pop(context);
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(content: Text("Ajouté à « ${p.name} »")),
+                  );
+                }
+              },
+            ),
+          ),
           const SizedBox(height: 8),
         ],
       ),
@@ -88,8 +95,15 @@ class PlayListPageState extends State<PlayListPage> {
 
   Future<void> _loadSongs() async {
     setState(() => _isLoading = true);
-    await FileService.pickMultipleFiles(context);
-    if (mounted) setState(() => _isLoading = false);
+    try {
+      final result = await FileService.pickMultipleFiles(context);
+      if (!mounted || result == null) return;
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(result.message)));
+    } finally {
+      if (mounted) setState(() => _isLoading = false);
+    }
   }
 
   List<Song> get _filteredMusics {
@@ -101,10 +115,13 @@ class PlayListPageState extends State<PlayListPage> {
 
     if (_searchQuery.isNotEmpty) {
       final q = _searchQuery.toLowerCase();
-      list = list.where((s) =>
-        (s.title ?? '').toLowerCase().contains(q) ||
-        (s.artist ?? '').toLowerCase().contains(q)
-      ).toList();
+      list = list
+          .where(
+            (s) =>
+                (s.title ?? '').toLowerCase().contains(q) ||
+                (s.artist ?? '').toLowerCase().contains(q),
+          )
+          .toList();
     }
 
     switch (_sortMode) {
@@ -119,37 +136,42 @@ class PlayListPageState extends State<PlayListPage> {
     return list;
   }
 
-  Future<void> _removeSong(int filteredIndex) async {
-    final song = _filteredMusics[filteredIndex];
+  Future<void> _removeSong(Song song) async {
     final realIndex = audioService.musics.indexOf(song);
     if (realIndex == -1) return;
 
-    audioService.musics.removeAt(realIndex);
-
-    if (audioService.musics.isEmpty) {
-      await audioService.player.stop();
-      await PersistenceService.clear();
-      setState(() {});
-      return;
-    }
-
-    final playlist = audioService.musics
-        .map((s) => AudioSource.uri(Uri.file(s.path)))
-        .toList();
-
-    final currentIndex = audioService.player.currentIndex ?? 0;
-    final newIndex = currentIndex >= audioService.musics.length
-        ? audioService.musics.length - 1
-        : currentIndex;
-
-    await audioService.player.setAudioSources(playlist);
-    await audioService.player.seek(Duration.zero, index: newIndex);
-    await PersistenceService.savePlaylist(audioService.musics.map((s) => s.path).toList());
+    final removal = audioService.removeAt(realIndex);
     setState(() {});
+    await removal;
+    if (!mounted) return;
+
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          content: Text("« ${song.title ?? 'Sans titre'} » supprimé"),
+          action: SnackBarAction(
+            label: "Annuler",
+            onPressed: () => _undoRemove(realIndex, song),
+          ),
+        ),
+      );
+  }
+
+  Future<void> _undoRemove(int index, Song song) async {
+    final restored = await audioService.insertAt(index, song);
+    if (!mounted) return;
+    setState(() {});
+    if (!restored) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text("Impossible de rétablir le morceau")),
+      );
+    }
   }
 
   Widget _artPlaceholder(BuildContext context) => Container(
-    width: 48, height: 48,
+    width: 48,
+    height: 48,
     color: Theme.of(context).colorScheme.primaryContainer,
     child: const Icon(Icons.music_note, size: 24),
   );
@@ -184,6 +206,16 @@ class PlayListPageState extends State<PlayListPage> {
 
   @override
   Widget build(BuildContext context) {
+    return ListenableBuilder(
+      listenable: Listenable.merge([
+        audioService.isRestoring,
+        audioService.queueRevision,
+      ]),
+      builder: (context, _) => _buildScaffold(audioService.isRestoring.value),
+    );
+  }
+
+  Widget _buildScaffold(bool restoring) {
     final musics = audioService.musics;
     final filtered = _filteredMusics;
 
@@ -212,7 +244,9 @@ class PlayListPageState extends State<PlayListPage> {
                 _favoritesOnly ? Icons.favorite : Icons.favorite_border,
                 color: _favoritesOnly ? Colors.red : null,
               ),
-              tooltip: _favoritesOnly ? "Tous les morceaux" : "Favoris uniquement",
+              tooltip: _favoritesOnly
+                  ? "Tous les morceaux"
+                  : "Favoris uniquement",
               onPressed: () => setState(() => _favoritesOnly = !_favoritesOnly),
             ),
             IconButton(
@@ -234,27 +268,36 @@ class PlayListPageState extends State<PlayListPage> {
               itemBuilder: (_) => [
                 PopupMenuItem(
                   value: SortMode.byDefault,
-                  child: Row(children: [
-                    if (_sortMode == SortMode.byDefault) const Icon(Icons.check, size: 18),
-                    const SizedBox(width: 8),
-                    const Text("Ordre de chargement"),
-                  ]),
+                  child: Row(
+                    children: [
+                      if (_sortMode == SortMode.byDefault)
+                        const Icon(Icons.check, size: 18),
+                      const SizedBox(width: 8),
+                      const Text("Ordre de chargement"),
+                    ],
+                  ),
                 ),
                 PopupMenuItem(
                   value: SortMode.byTitle,
-                  child: Row(children: [
-                    if (_sortMode == SortMode.byTitle) const Icon(Icons.check, size: 18),
-                    const SizedBox(width: 8),
-                    const Text("Par titre"),
-                  ]),
+                  child: Row(
+                    children: [
+                      if (_sortMode == SortMode.byTitle)
+                        const Icon(Icons.check, size: 18),
+                      const SizedBox(width: 8),
+                      const Text("Par titre"),
+                    ],
+                  ),
                 ),
                 PopupMenuItem(
                   value: SortMode.byArtist,
-                  child: Row(children: [
-                    if (_sortMode == SortMode.byArtist) const Icon(Icons.check, size: 18),
-                    const SizedBox(width: 8),
-                    const Text("Par artiste"),
-                  ]),
+                  child: Row(
+                    children: [
+                      if (_sortMode == SortMode.byArtist)
+                        const Icon(Icons.check, size: 18),
+                      const SizedBox(width: 8),
+                      const Text("Par artiste"),
+                    ],
+                  ),
                 ),
               ],
             ),
@@ -263,37 +306,43 @@ class PlayListPageState extends State<PlayListPage> {
       ),
 
       floatingActionButton: FloatingActionButton(
-        onPressed: _isLoading ? null : _loadSongs,
+        heroTag: 'fab_import',
+        onPressed: _isLoading || restoring ? null : _loadSongs,
         tooltip: "Charger un dossier",
         child: _isLoading
-            ? const SizedBox(width: 24, height: 24, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
+            ? const SizedBox(
+                width: 24,
+                height: 24,
+                child: CircularProgressIndicator(
+                  strokeWidth: 2,
+                  color: Colors.white,
+                ),
+              )
             : const Icon(Icons.folder_open),
       ),
 
-      body: _isLoading
+      body: _isLoading || restoring
           ? const Center(child: CircularProgressIndicator())
           : musics.isEmpty
-              ? _buildEmptyState()
-              : Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
-                  child: Column(
-                    children: [
-                      PlayerControls(),
-                      if (filtered.isEmpty)
-                        const Expanded(
-                          child: Center(child: Text("Aucun résultat")),
-                        )
-                      else
-                        Expanded(
-                          child: ListView.separated(
-                            itemCount: filtered.length,
-                            itemBuilder: (_, index) => _tile(index, filtered),
-                            separatorBuilder: (_, __) => const Divider(height: 1),
-                          ),
-                        ),
-                    ],
-                  ),
-                ),
+          ? _buildEmptyState()
+          : Padding(
+              padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+              child: Column(
+                children: [
+                  PlayerControls(),
+                  if (filtered.isEmpty)
+                    const Expanded(child: Center(child: Text("Aucun résultat")))
+                  else
+                    Expanded(
+                      child: ListView.separated(
+                        itemCount: filtered.length,
+                        itemBuilder: (_, index) => _tile(index, filtered),
+                        separatorBuilder: (_, __) => const Divider(height: 1),
+                      ),
+                    ),
+                ],
+              ),
+            ),
     );
   }
 
@@ -311,14 +360,15 @@ class PlayListPageState extends State<PlayListPage> {
         color: Colors.red.shade400,
         child: const Icon(Icons.delete, color: Colors.white),
       ),
-      onDismissed: (_) => _removeSong(filteredIndex),
+      onDismissed: (_) => _removeSong(song),
       child: StreamBuilder<PlayerState>(
         stream: player.playerStateStream,
         builder: (context, _) {
           return StreamBuilder<int?>(
             stream: player.currentIndexStream,
             builder: (context, indexSnapshot) {
-              final currentIndex = indexSnapshot.data ?? audioService.currentIndex;
+              final currentIndex =
+                  indexSnapshot.data ?? audioService.currentIndex;
               final isCurrent = currentIndex == realIndex;
               final playing = player.playing;
 
@@ -330,9 +380,11 @@ class PlayListPageState extends State<PlayListPage> {
                   child: (song.picture != null)
                       ? Image.memory(
                           song.picture!.bytes,
-                          width: 48, height: 48,
+                          width: 48,
+                          height: 48,
                           fit: BoxFit.cover,
-                          errorBuilder: (_, __, ___) => _artPlaceholder(context),
+                          errorBuilder: (_, __, ___) =>
+                              _artPlaceholder(context),
                         )
                       : _artPlaceholder(context),
                 ),
@@ -342,7 +394,9 @@ class PlayListPageState extends State<PlayListPage> {
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(
                     fontWeight: isCurrent ? FontWeight.bold : FontWeight.normal,
-                    color: isCurrent ? Theme.of(context).colorScheme.primary : null,
+                    color: isCurrent
+                        ? Theme.of(context).colorScheme.primary
+                        : null,
                   ),
                 ),
                 subtitle: Text(
@@ -355,11 +409,18 @@ class PlayListPageState extends State<PlayListPage> {
                   children: [
                     IconButton(
                       padding: EdgeInsets.zero,
-                      constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
+                      constraints: const BoxConstraints(
+                        minWidth: 32,
+                        minHeight: 32,
+                      ),
                       icon: Icon(
-                        _favorites.contains(song.path) ? Icons.favorite : Icons.favorite_border,
+                        _favorites.contains(song.path)
+                            ? Icons.favorite
+                            : Icons.favorite_border,
                         size: 20,
-                        color: _favorites.contains(song.path) ? Colors.red : Colors.grey,
+                        color: _favorites.contains(song.path)
+                            ? Colors.red
+                            : Colors.grey,
                       ),
                       onPressed: () => _toggleFavorite(song.path),
                     ),
@@ -374,9 +435,13 @@ class PlayListPageState extends State<PlayListPage> {
                               ),
                             )
                           : Icon(
-                              isCurrent ? Icons.play_circle : Icons.play_arrow_rounded,
+                              isCurrent
+                                  ? Icons.play_circle
+                                  : Icons.play_arrow_rounded,
                               size: 36,
-                              color: isCurrent ? Theme.of(context).colorScheme.primary : null,
+                              color: isCurrent
+                                  ? Theme.of(context).colorScheme.primary
+                                  : null,
                             ),
                     ),
                   ],

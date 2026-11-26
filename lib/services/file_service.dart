@@ -1,5 +1,6 @@
 import 'dart:io';
 import 'package:audio_metadata_reader/audio_metadata_reader.dart';
+import 'package:audio_player/model/import_result.dart';
 import 'package:audio_player/utils/lrc_parser.dart';
 import 'package:audio_player/utils/permission.dart';
 import 'package:file_picker/file_picker.dart';
@@ -8,56 +9,66 @@ import 'package:flutter/material.dart';
 
 import '../model/song.dart';
 import 'audio_service.dart';
-import 'persistence_service.dart';
 
 class FileService {
-  static Future<void> pickMultipleFiles(BuildContext context) async {
+  static Future<ImportResult?> pickMultipleFiles(BuildContext context) async {
     final audioService = AudioService();
-    if (!await requestStoragePermission(context)) return;
+    if (!await requestStoragePermission(context)) return null;
 
     String? selectedDirectory = await FilePicker.getDirectoryPath();
-    if (selectedDirectory == null) return;
+    if (selectedDirectory == null) return null;
 
     final directory = Directory(selectedDirectory);
-    const _supported = {'.mp3', '.wav', '.m4a', '.flac', '.ogg', '.opus', '.aac'};
+    const _supported = {
+      '.mp3',
+      '.wav',
+      '.m4a',
+      '.flac',
+      '.ogg',
+      '.opus',
+      '.aac',
+    };
     final audioFiles = directory
         .listSync()
         .whereType<File>()
-        .where((f) => _supported.any((ext) => f.path.toLowerCase().endsWith(ext)))
+        .where(
+          (f) => _supported.any((ext) => f.path.toLowerCase().endsWith(ext)),
+        )
         .toList();
 
-    if (audioFiles.isEmpty) return;
-
-    audioService.musics.clear();
-
+    final songs = <Song>[];
+    var skipped = 0;
     for (final file in audioFiles) {
-      final meta = readMetadata(file, getImage: true);
-
-      List<LrcLine>? lyrics;
-      final lrcPath = file.path.replaceAll(RegExp(r'\.[^.]+$'), '.lrc');
-      final lrcFile = File(lrcPath);
-      if (await lrcFile.exists()) {
-        try {
-          final content = await lrcFile.readAsString();
-          final parsed = LrcParser.parse(content);
-          if (parsed.isNotEmpty) lyrics = parsed;
-        } catch (_) {}
+      try {
+        songs.add(await _readSong(file));
+      } on Object {
+        skipped++;
       }
-
-      final song = Song.fromMetadata(meta, path: file.path, lyrics: lyrics);
-      audioService.addSongs(song);
     }
 
+    if (songs.isEmpty) return ImportResult(loaded: 0, skipped: skipped);
+
     await audioService.player.stop();
+    try {
+      await audioService.replaceQueue(songs);
+    } on PlayerException {
+      // La file est posée même si le premier morceau est illisible.
+    }
+    return ImportResult(loaded: songs.length, skipped: skipped);
+  }
 
-    final playlist = audioService.musics
-        .map((song) => AudioSource.uri(Uri.file(song.path)))
-        .toList();
+  static Future<Song> _readSong(File file) async {
+    final meta = readMetadata(file, getImage: true);
 
-    await audioService.player.setAudioSources(playlist);
-    await PersistenceService.savePlaylist(audioService.musics.map((s) => s.path).toList());
-    await PersistenceService.saveCurrentIndex(0);
-    await PersistenceService.savePosition(Duration.zero);
-    debugPrint("✅ ${playlist.length} fichiers audio chargés !");
+    List<LrcLine>? lyrics;
+    final lrcFile = File(file.path.replaceAll(RegExp(r'\.[^.]+$'), '.lrc'));
+    if (await lrcFile.exists()) {
+      try {
+        final parsed = LrcParser.parse(await lrcFile.readAsString());
+        if (parsed.isNotEmpty) lyrics = parsed;
+      } catch (_) {}
+    }
+
+    return Song.fromMetadata(meta, path: file.path, lyrics: lyrics);
   }
 }

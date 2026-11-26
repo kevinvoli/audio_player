@@ -28,7 +28,9 @@ class ShuffleRepeatWidget extends StatelessWidget {
                 color: shuffleEnabled ? Colors.purpleAccent : Colors.white38,
                 size: 28,
               ),
-              tooltip: shuffleEnabled ? 'Lecture aléatoire activée' : 'Lecture aléatoire désactivée',
+              tooltip: shuffleEnabled
+                  ? 'Lecture aléatoire activée'
+                  : 'Lecture aléatoire désactivée',
             );
           },
         ),
@@ -42,9 +44,21 @@ class ShuffleRepeatWidget extends StatelessWidget {
             final loopMode = snapshot.data ?? LoopMode.off;
 
             final (icon, color, tooltip) = switch (loopMode) {
-              LoopMode.off => (Icons.repeat, Colors.white38, 'Répétition désactivée'),
-              LoopMode.all => (Icons.repeat, Colors.purpleAccent, 'Répéter tout'),
-              LoopMode.one => (Icons.repeat_one, Colors.purpleAccent, 'Répéter le morceau'),
+              LoopMode.off => (
+                Icons.repeat,
+                Colors.white38,
+                'Répétition désactivée',
+              ),
+              LoopMode.all => (
+                Icons.repeat,
+                Colors.purpleAccent,
+                'Répéter tout',
+              ),
+              LoopMode.one => (
+                Icons.repeat_one,
+                Colors.purpleAccent,
+                'Répéter le morceau',
+              ),
             };
 
             return IconButton(

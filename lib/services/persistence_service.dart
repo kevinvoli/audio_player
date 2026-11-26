@@ -5,6 +5,7 @@ class PersistenceService {
   static const _keyPaths = 'playlist_paths';
   static const _keyIndex = 'current_index';
   static const _keyPosition = 'current_position_ms';
+  static const _keyPath = 'current_path';
 
   static Future<void> savePlaylist(List<String> paths) async {
     final prefs = await SharedPreferences.getInstance();
@@ -15,7 +16,11 @@ class PersistenceService {
     final prefs = await SharedPreferences.getInstance();
     final raw = prefs.getString(_keyPaths);
     if (raw == null) return [];
-    return List<String>.from(jsonDecode(raw));
+    try {
+      return List<String>.from(jsonDecode(raw) as List);
+    } on Object {
+      return [];
+    }
   }
 
   static Future<void> saveCurrentIndex(int index) async {
@@ -26,6 +31,16 @@ class PersistenceService {
   static Future<int> loadCurrentIndex() async {
     final prefs = await SharedPreferences.getInstance();
     return prefs.getInt(_keyIndex) ?? 0;
+  }
+
+  static Future<void> saveCurrentPath(String path) async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(_keyPath, path);
+  }
+
+  static Future<String?> loadCurrentPath() async {
+    final prefs = await SharedPreferences.getInstance();
+    return prefs.getString(_keyPath);
   }
 
   static Future<void> savePosition(Duration position) async {
@@ -43,6 +58,7 @@ class PersistenceService {
     final prefs = await SharedPreferences.getInstance();
     await prefs.remove(_keyPaths);
     await prefs.remove(_keyIndex);
+    await prefs.remove(_keyPath);
     await prefs.remove(_keyPosition);
   }
 }

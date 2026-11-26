@@ -32,7 +32,10 @@ class _EqualizerPageState extends State<EqualizerPage> {
   }
 
   Future<void> _load() async {
-    setState(() { _loading = true; _error = null; });
+    setState(() {
+      _loading = true;
+      _error = null;
+    });
     try {
       final sessionId = AudioService().androidSessionId;
       if (sessionId == null) {
@@ -42,13 +45,18 @@ class _EqualizerPageState extends State<EqualizerPage> {
       final bands = await EqualizerService.getBands();
       final presets = await EqualizerService.getPresets();
       if (mounted) {
-        setState(() { _bands = bands; _presets = presets; _loading = false; });
+        setState(() {
+          _bands = bands;
+          _presets = presets;
+          _loading = false;
+        });
       }
     } catch (e) {
       if (mounted) {
         setState(() {
           _loading = false;
-          _error = "Impossible d'initialiser l'égaliseur.\nLancez d'abord la lecture d'un morceau, puis réessayez.";
+          _error =
+              "Impossible d'initialiser l'égaliseur.\nLancez d'abord la lecture d'un morceau, puis réessayez.";
         });
       }
     }
@@ -77,7 +85,11 @@ class _EqualizerPageState extends State<EqualizerPage> {
       await EqualizerService.setBandLevel(band.index, 0);
     }
     final bands = await EqualizerService.getBands();
-    if (mounted) setState(() { _bands = bands; _selectedPreset = -1; });
+    if (mounted)
+      setState(() {
+        _bands = bands;
+        _selectedPreset = -1;
+      });
   }
 
   @override
@@ -90,7 +102,9 @@ class _EqualizerPageState extends State<EqualizerPage> {
           if (!_loading && _error == null) ...[
             const Padding(
               padding: EdgeInsets.only(right: 4),
-              child: Center(child: Text("Actif", style: TextStyle(fontSize: 14))),
+              child: Center(
+                child: Text("Actif", style: TextStyle(fontSize: 14)),
+              ),
             ),
             Switch(value: _enabled, onChanged: _toggleEnabled),
             const SizedBox(width: 8),
@@ -100,8 +114,8 @@ class _EqualizerPageState extends State<EqualizerPage> {
       body: _loading
           ? const Center(child: CircularProgressIndicator())
           : _error != null
-              ? _buildError()
-              : _buildEqualizer(),
+          ? _buildError()
+          : _buildEqualizer(),
     );
   }
 
@@ -114,9 +128,11 @@ class _EqualizerPageState extends State<EqualizerPage> {
           children: [
             Icon(Icons.equalizer, size: 72, color: Colors.grey.shade400),
             const SizedBox(height: 16),
-            Text(_error!,
-                textAlign: TextAlign.center,
-                style: const TextStyle(fontSize: 16)),
+            Text(
+              _error!,
+              textAlign: TextAlign.center,
+              style: const TextStyle(fontSize: 16),
+            ),
             const SizedBox(height: 24),
             ElevatedButton.icon(
               icon: const Icon(Icons.refresh),
@@ -136,8 +152,10 @@ class _EqualizerPageState extends State<EqualizerPage> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           if (_presets.isNotEmpty) ...[
-            const Text("Préréglages",
-                style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
+            const Text(
+              "Préréglages",
+              style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
+            ),
             const SizedBox(height: 8),
             SizedBox(
               height: 40,
@@ -154,8 +172,10 @@ class _EqualizerPageState extends State<EqualizerPage> {
             ),
             const SizedBox(height: 24),
           ],
-          const Text("Bandes de fréquences",
-              style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
+          const Text(
+            "Bandes de fréquences",
+            style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
+          ),
           const SizedBox(height: 4),
           ..._bands.map(_buildBandRow),
           const SizedBox(height: 20),
@@ -176,8 +196,8 @@ class _EqualizerPageState extends State<EqualizerPage> {
     final color = levelDb > 0
         ? Theme.of(context).colorScheme.primary
         : levelDb < 0
-            ? Colors.orange
-            : Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.6);
+        ? Colors.orange
+        : Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.6);
 
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 6),

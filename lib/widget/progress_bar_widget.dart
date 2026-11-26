@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
+import 'package:audio_player/model/ab_loop.dart';
 import 'package:audio_player/services/audio_service.dart';
-import 'dart:async';
+import 'package:audio_player/utils/playback_logic.dart';
 
 class ProgressBar extends StatefulWidget {
   final audioService = AudioService();
@@ -12,86 +13,81 @@ class ProgressBar extends StatefulWidget {
 }
 
 class _ProgressBarState extends State<ProgressBar> {
-  Duration? loopStart;
-  Duration? loopEnd;
-  bool isLooping = false;
-  late StreamSubscription<Duration> _positionSub;
+  static const _overlayRadius = 14.0;
+  static const _markerWidth = 2.0;
 
-  @override
-  void initState() {
-    super.initState();
-    _positionSub = widget.audioService.player.positionStream.listen((position) {
-      if (isLooping && loopStart != null && loopEnd != null) {
-        if (position >= loopEnd!) {
-          widget.audioService.player.seek(loopStart!);
-        }
-      }
-    });
-  }
-
-  @override
-  void dispose() {
-    _positionSub.cancel();
-    super.dispose();
-  }
+  double? _dragValue;
 
   @override
   Widget build(BuildContext context) {
+    final player = widget.audioService.player;
+    final abLoop = widget.audioService.abLoop;
+
     return StreamBuilder<Duration>(
-      stream: widget.audioService.player.positionStream,
+      stream: player.positionStream,
       builder: (context, snapshot) {
         final position = snapshot.data ?? Duration.zero;
-        final duration = widget.audioService.player.duration ?? Duration.zero;
+        final duration = player.duration;
+        final bounds = sliderBounds(position, duration);
+        final canSeek = duration != null && duration > Duration.zero;
+        if (!canSeek && _dragValue != null) {
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            if (mounted && _dragValue != null) {
+              setState(() => _dragValue = null);
+            }
+          });
+        }
+        final displayed = canSeek ? (_dragValue ?? bounds.value) : bounds.value;
 
         return Column(
           children: [
             // --- BARRE PRINCIPALE ---
-            Stack(
-              alignment: Alignment.centerLeft,
-              children: [
-                SliderTheme(
-                  data: SliderThemeData(
-                    thumbShape: const RoundSliderThumbShape(
-                      enabledThumbRadius: 8,
-                    ),
-                    overlayShape: const RoundSliderOverlayShape(
-                      overlayRadius: 14,
-                    ),
-                    trackHeight: 4,
-                  ),
-                  child: Slider(
-                    activeColor: Colors.purpleAccent,
-                    inactiveColor: Colors.white24,
-                    value: position.inSeconds.toDouble(),
-                    max: duration.inSeconds.toDouble(),
-                    onChanged: (v) => widget.audioService.player.seek(
-                      Duration(seconds: v.toInt()),
-                    ),
-                  ),
-                ),
+            ValueListenableBuilder<AbLoop?>(
+              valueListenable: abLoop.loop,
+              builder: (context, loop, _) => LayoutBuilder(
+                builder: (context, constraints) {
+                  final trackWidth = constraints.maxWidth - 2 * _overlayRadius;
+                  double markerLeft(Duration mark) =>
+                      _overlayRadius +
+                      trackWidth *
+                          (mark.inMilliseconds / bounds.max).clamp(0.0, 1.0) -
+                      _markerWidth / 2;
+                  final end = loop?.end;
 
-                // --- INDICATEUR DE LOOP A ---
-                if (loopStart != null)
-                  Positioned(
-                    left: _calcLoopMarker(loopStart!, duration, context),
-                    child: Container(
-                      width: 2,
-                      height: 18,
-                      color: Colors.greenAccent,
-                    ),
-                  ),
+                  return Stack(
+                    alignment: Alignment.centerLeft,
+                    children: [
+                      SliderTheme(
+                        data: SliderThemeData(
+                          thumbShape: const RoundSliderThumbShape(
+                            enabledThumbRadius: 8,
+                          ),
+                          overlayShape: const RoundSliderOverlayShape(
+                            overlayRadius: _overlayRadius,
+                          ),
+                          trackHeight: 4,
+                        ),
+                        child: Slider(
+                          activeColor: Colors.purpleAccent,
+                          inactiveColor: Colors.white24,
+                          value: displayed.clamp(0.0, bounds.max),
+                          max: bounds.max,
+                          onChanged: canSeek
+                              ? (v) => setState(() => _dragValue = v)
+                              : null,
+                          onChangeEnd: canSeek ? _seekTo : null,
+                        ),
+                      ),
 
-                // --- INDICATEUR DE LOOP B ---
-                if (loopEnd != null)
-                  Positioned(
-                    left: _calcLoopMarker(loopEnd!, duration, context),
-                    child: Container(
-                      width: 2,
-                      height: 18,
-                      color: Colors.redAccent,
-                    ),
-                  ),
-              ],
+                      // --- INDICATEURS DE LOOP A / B ---
+                      if (canSeek && loop != null)
+                        _marker(markerLeft(loop.start), Colors.greenAccent),
+                      if (canSeek && end != null)
+                        _marker(markerLeft(end), Colors.redAccent),
+                    ],
+                  );
+                },
+              ),
             ),
 
             // --- TEMPS ---
@@ -99,11 +95,11 @@ class _ProgressBarState extends State<ProgressBar> {
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
                 Text(
-                  _formatTime(position),
+                  _formatTime(Duration(milliseconds: displayed.round())),
                   style: const TextStyle(color: Colors.white70),
                 ),
                 Text(
-                  _formatTime(duration),
+                  _formatTime(duration ?? Duration.zero),
                   style: const TextStyle(color: Colors.white70),
                 ),
               ],
@@ -116,11 +112,16 @@ class _ProgressBarState extends State<ProgressBar> {
     );
   }
 
-  double _calcLoopMarker(Duration mark, Duration total, BuildContext context) {
-    if (total.inMilliseconds == 0) return 0;
-    final width = MediaQuery.of(context).size.width - 40;
-    final percent = mark.inMilliseconds / total.inMilliseconds;
-    return width * percent;
+  Widget _marker(double left, Color color) => Positioned(
+    left: left,
+    child: Container(width: _markerWidth, height: 18, color: color),
+  );
+
+  Future<void> _seekTo(double milliseconds) async {
+    await widget.audioService.player.seek(
+      Duration(milliseconds: milliseconds.round()),
+    );
+    if (mounted) setState(() => _dragValue = null);
   }
 
   String _formatTime(Duration d) {
@@ -129,17 +130,12 @@ class _ProgressBarState extends State<ProgressBar> {
   }
 
   Widget loopButton(Duration position) {
+    final abLoop = widget.audioService.abLoop;
     return Row(
       mainAxisAlignment: MainAxisAlignment.center,
       children: [
         IconButton(
-          onPressed: () => setState(() {
-            loopStart = position;
-            if (loopEnd != null && loopEnd!.inSeconds <= loopStart!.inSeconds) {
-              loopEnd = null;
-              isLooping = false;
-            }
-          }),
+          onPressed: () => abLoop.setStart(position),
           icon: Icon(
             Icons.playlist_add_check_circle,
             color: Colors.greenAccent,
@@ -147,24 +143,12 @@ class _ProgressBarState extends State<ProgressBar> {
         ),
         const SizedBox(width: 10),
         IconButton(
-          onPressed: () => setState(() {
-            loopEnd = position;
-            if (loopStart != null &&
-                loopEnd!.inSeconds > loopStart!.inSeconds) {
-              isLooping = true;
-            }
-          }),
-
+          onPressed: () => abLoop.setEnd(position),
           icon: Icon(Icons.playlist_add_circle, color: Colors.redAccent),
         ),
         const SizedBox(width: 10),
         IconButton(
-          onPressed: () => setState(() {
-            loopStart = null;
-            loopEnd = null;
-            isLooping = false;
-          }),
-
+          onPressed: abLoop.clear,
           icon: Icon(Icons.restart_alt, color: Colors.grey),
         ),
       ],

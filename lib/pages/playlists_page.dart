@@ -27,7 +27,12 @@ class _PlaylistsPageState extends State<PlaylistsPage> {
 
   Future<void> _load() async {
     final list = await PlaylistDao.getAllPlaylists();
-    if (mounted) setState(() { _playlists = list; _loading = false; });
+    if (mounted) {
+      setState(() {
+        _playlists = list;
+        _loading = false;
+      });
+    }
   }
 
   Future<void> _createPlaylist() async {
@@ -51,7 +56,10 @@ class _PlaylistsPageState extends State<PlaylistsPage> {
         title: const Text("Supprimer"),
         content: Text("Supprimer « ${p.name} » ?"),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(context, false), child: const Text("Annuler")),
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text("Annuler"),
+          ),
           TextButton(
             onPressed: () => Navigator.pop(context, true),
             child: const Text("Supprimer", style: TextStyle(color: Colors.red)),
@@ -65,10 +73,11 @@ class _PlaylistsPageState extends State<PlaylistsPage> {
   }
 
   Future<void> _playPlaylist(Playlist p) async {
+    if (AudioService().isRestoring.value) return;
     if (p.songPaths.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text("Cette playlist est vide")),
-      );
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(const SnackBar(content: Text("Cette playlist est vide")));
       return;
     }
 
@@ -82,23 +91,30 @@ class _PlaylistsPageState extends State<PlaylistsPage> {
     }
     if (songs.isEmpty) return;
 
-    audioService.musics
-      ..clear()
-      ..addAll(songs);
-
-    final sources = songs.map((s) => AudioSource.uri(Uri.file(s.path))).toList();
-    await audioService.player.setAudioSources(sources);
+    try {
+      await audioService.replaceQueue(songs);
+    } on PlayerException {
+      if (mounted) {
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(const SnackBar(content: Text("Lecture impossible")));
+      }
+      return;
+    }
     await audioService.player.play();
 
     if (mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text("Lecture de « ${p.name} »")),
-      );
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text("Lecture de « ${p.name} »")));
     }
   }
 
   static Future<String?> _promptName(
-      BuildContext context, String title, String initial) {
+    BuildContext context,
+    String title,
+    String initial,
+  ) {
     final controller = TextEditingController(text: initial);
     return showDialog<String>(
       context: context,
@@ -111,11 +127,13 @@ class _PlaylistsPageState extends State<PlaylistsPage> {
         ),
         actions: [
           TextButton(
-              onPressed: () => Navigator.pop(context),
-              child: const Text("Annuler")),
+            onPressed: () => Navigator.pop(context),
+            child: const Text("Annuler"),
+          ),
           TextButton(
-              onPressed: () => Navigator.pop(context, controller.text),
-              child: const Text("OK")),
+            onPressed: () => Navigator.pop(context, controller.text),
+            child: const Text("OK"),
+          ),
         ],
       ),
     );
@@ -126,9 +144,12 @@ class _PlaylistsPageState extends State<PlaylistsPage> {
     return Scaffold(
       appBar: AppBar(
         backgroundColor: Theme.of(context).colorScheme.inversePrimary,
-        title: Text("${_playlists.length} playlist${_playlists.length != 1 ? 's' : ''}"),
+        title: Text(
+          "${_playlists.length} playlist${_playlists.length != 1 ? 's' : ''}",
+        ),
       ),
       floatingActionButton: FloatingActionButton(
+        heroTag: 'fab_new_playlist',
         onPressed: _createPlaylist,
         tooltip: "Nouvelle playlist",
         child: const Icon(Icons.add),
@@ -136,12 +157,12 @@ class _PlaylistsPageState extends State<PlaylistsPage> {
       body: _loading
           ? const Center(child: CircularProgressIndicator())
           : _playlists.isEmpty
-              ? _buildEmpty()
-              : ListView.separated(
-                  itemCount: _playlists.length,
-                  separatorBuilder: (_, __) => const Divider(height: 1),
-                  itemBuilder: (_, i) => _tile(_playlists[i]),
-                ),
+          ? _buildEmpty()
+          : ListView.separated(
+              itemCount: _playlists.length,
+              separatorBuilder: (_, __) => const Divider(height: 1),
+              itemBuilder: (_, i) => _tile(_playlists[i]),
+            ),
     );
   }
 
@@ -159,10 +180,13 @@ class _PlaylistsPageState extends State<PlaylistsPage> {
       trailing: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          IconButton(
-            icon: const Icon(Icons.play_circle_outline),
-            tooltip: "Lire tout",
-            onPressed: () => _playPlaylist(p),
+          ValueListenableBuilder<bool>(
+            valueListenable: AudioService().isRestoring,
+            builder: (context, restoring, _) => IconButton(
+              icon: const Icon(Icons.play_circle_outline),
+              tooltip: "Lire tout",
+              onPressed: restoring ? null : () => _playPlaylist(p),
+            ),
           ),
           PopupMenuButton<String>(
             onSelected: (v) {
@@ -182,7 +206,9 @@ class _PlaylistsPageState extends State<PlaylistsPage> {
       onTap: () async {
         await Navigator.push(
           context,
-          MaterialPageRoute(builder: (_) => PlaylistDetailPage(playlistId: p.id!)),
+          MaterialPageRoute(
+            builder: (_) => PlaylistDetailPage(playlistId: p.id!),
+          ),
         );
         await _load();
       },
@@ -196,8 +222,10 @@ class _PlaylistsPageState extends State<PlaylistsPage> {
         children: [
           Icon(Icons.playlist_add, size: 80, color: Colors.grey.shade400),
           const SizedBox(height: 20),
-          const Text("Aucune playlist",
-              style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold)),
+          const Text(
+            "Aucune playlist",
+            style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
+          ),
           const SizedBox(height: 8),
           Text(
             "Appuyez sur + pour créer votre première playlist",
