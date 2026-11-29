@@ -39,7 +39,8 @@ La musique doit continuer écran éteint et app en arrière-plan, sur Android co
    - demander `Permission.notification` à part (Android 13+), au premier lancement de lecture.
 7. **Permissions (manifeste)** :
    - ajouter `READ_MEDIA_AUDIO`, et `READ_EXTERNAL_STORAGE` avec `android:maxSdkVersion="32"` ;
-   - retirer `WRITE_EXTERNAL_STORAGE`, `MANAGE_EXTERNAL_STORAGE` et `requestLegacyExternalStorage`.
+   - retirer `WRITE_EXTERNAL_STORAGE` et `MANAGE_EXTERNAL_STORAGE` ;
+   - conserver `android:requestLegacyExternalStorage="true"` sur `<application>` : nécessaire sur Android 10 (API 29) pour l'accès par chemin aux fichiers du stockage partagé, ignoré à partir d'Android 11 et sans incidence sur la validation du Play Store.
 8. **Permissions (UI).** Dans `play_list_page.dart`, avant l'import :
    - si refusée : `AlertDialog` expliquant pourquoi l'accès aux fichiers audio est nécessaire ;
    - si `permanentlyDenied` : bouton « Ouvrir les réglages » qui appelle `openAppSettings()` ;
@@ -72,3 +73,24 @@ La musique doit continuer écran éteint et app en arrière-plan, sur Android co
 - **Dépend de** : 07-A (permission_handler à jour) et 03 (`toAudioSource`), conseillés.
 - **Indépendant** : les étapes 6 à 8 (permissions) peuvent se faire à tout moment.
 - **Bloque** : 05, pour le cache de jaquettes partagé.
+
+## 7. Solution retenue pour les .lrc
+
+### Constat
+- `READ_MEDIA_AUDIO` (API 33+) et `READ_EXTERNAL_STORAGE` (API ≤ 32) ne donnent accès qu'aux fichiers médias. Depuis Android 11 (stockage cloisonné, `targetSdk` 36 ici ; `requestLegacyExternalStorage`, conservé pour Android 10, n'y a plus d'effet), un fichier non média d'une autre application, comme un `.lrc` voisin du morceau, n'est lisible par chemin (`dart:io`) qu'avec `MANAGE_EXTERNAL_STORAGE`, refusée par le Play Store pour cet usage.
+- `file_picker` 11.0.3 (`getDirectoryPath`) lance `ACTION_OPEN_DOCUMENT_TREE`, mais ne renvoie qu'une chaîne de chemin reconstruite depuis l'URI d'arbre (`FileUtils.kt`, `getFullPathFromTreeUri`) : il ne prend pas de permission d'URI persistante et la lecture se fait ensuite par chemin avec `Directory.list` / `File`. Le grant SAF n'est pas exploitable par `dart:io`.
+
+### Solution
+`SongLoader` (`lib/services/song_loader.dart`) lit les paroles dans cet ordre :
+1. le `.lrc` voisin du fichier audio, si le chemin est lisible (Android ≤ 10, iOS, ou fichier accessible malgré tout) ;
+2. sinon, les **paroles intégrées** au fichier audio (champ `lyrics` d'`audio_metadata_reader` : USLT en ID3v2, `©lyr` en MP4, `LYRICS` en Vorbis/APE), parsées avec `LrcParser` si elles sont au format LRC (lignes horodatées `[mm:ss.xx]`).
+
+Les paroles intégrées sans horodatage sont ignorées : aucun affichage non synchronisé dans ce plan. L'échec de lecture du `.lrc` (absent, `PathAccessException`, contenu vide) est silencieux. Aucune permission supplémentaire n'est ajoutée, et `MANAGE_EXTERNAL_STORAGE` reste exclue.
+
+### Limites
+- Hypothèse à confirmer sur téléphone (Android 11, 13, 14, dossier choisi via `file_picker`) : le `.lrc` voisin n'est plus lisible par chemin dès Android 11, y compris pour un dossier choisi avec `file_picker`. Si le test montre qu'il l'est, l'étape 1 suffit sur cet appareil ; sinon seule l'étape 2 s'applique.
+- Les utilisateurs dont les paroles sont dans des `.lrc` séparés les perdent sur Android 11+ tant qu'elles ne sont pas intégrées aux fichiers (outil de tag : MP3Tag, Kid3, etc.).
+- Seules les paroles intégrées déjà au format LRC sont exploitées ; une lecture non synchronisée des paroles brutes est laissée à un plan ultérieur.
+- `audio_metadata_reader` 1.8.1 ne lit ni les paroles synchronisées `SYLT` ni le champ `UNSYNCEDLYRICS` : seuls les champs listés plus haut sont exploitables.
+- Alternative future sans permission sensible : `FilePicker.pickFiles(allowMultiple: true, type: FileType.any)`, filtrage des `.lrc` en Dart, association au morceau par nom de base, puis copie dans le dossier de l'application pour une lecture ultérieure sans nouveau choix.
+- Solution complète : Storage Access Framework (URI d'arbre persistante et `DocumentFile`), ce qui demande un canal natif dédié et sort du périmètre de ce plan.

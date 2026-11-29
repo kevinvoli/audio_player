@@ -64,6 +64,16 @@ void main() {
         );
       });
 
+      test('sans titre : trouvé par son nom de fichier', () {
+        final song = buildSong(path: '/musique/Mon Fichier.mp3');
+        expect(filterAndSortSongs([song, zebra], query: 'FICHIER'), [song]);
+      });
+
+      test("sans titre : l'extension n'est pas cherchée", () {
+        final song = buildSong(path: '/musique/morceau.flac');
+        expect(filterAndSortSongs([song], query: 'flac'), isEmpty);
+      });
+
       test('aucun résultat : liste vide', () {
         expect(filterAndSortSongs(library, query: 'introuvable'), isEmpty);
       });
@@ -121,12 +131,27 @@ void main() {
         );
       });
 
-      test('byTitle : ordre alphabétique, sans titre en premier', () {
+      test('byTitle : ordre alphabétique sur le titre affiché', () {
         expect(
           pathsOf(filterAndSortSongs(library, sortMode: SortMode.byTitle)),
-          ['/n.mp3', '/a.mp3', '/b.mp3', '/z.mp3'],
+          ['/a.mp3', '/b.mp3', '/z.mp3', '/n.mp3'],
         );
       });
+
+      test(
+        'byTitle : un morceau sans titre est trié selon son nom de fichier',
+        () {
+          final song = buildSong(path: '/musique/Baobab.mp3');
+          expect(
+            filterAndSortSongs([
+              zebra,
+              song,
+              aqualung,
+            ], sortMode: SortMode.byTitle),
+            [aqualung, song, zebra],
+          );
+        },
+      );
 
       test('byArtist : ordre alphabétique, sans artiste en premier', () {
         expect(
@@ -173,7 +198,7 @@ void main() {
         test("ex-aequo conservés dans leur ordre d'origine", () {
           final sorted = filterAndSortSongs(big, sortMode: mode);
           String key(Song s) =>
-              (mode == SortMode.byTitle ? s.title : s.artist) ?? '';
+              mode == SortMode.byTitle ? s.displayTitle : (s.artist ?? '');
           final position = {for (var i = 0; i < big.length; i++) big[i]: i};
           for (var i = 1; i < sorted.length; i++) {
             final cmp = key(sorted[i - 1]).compareTo(key(sorted[i]));
@@ -290,7 +315,7 @@ void main() {
       );
       expect(action, isA<LoadOrdered>());
       final load = action as LoadOrdered;
-      expect(pathsOf(load.songs), ['/n.mp3', '/a.mp3', '/b.mp3', '/z.mp3']);
+      expect(pathsOf(load.songs), ['/a.mp3', '/b.mp3', '/z.mp3', '/n.mp3']);
       expect(load.songs, hasLength(library.length));
       expect(load.songs[load.initialIndex], zebra);
     });

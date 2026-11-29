@@ -8,6 +8,7 @@ import 'package:audio_player/utils/permission.dart';
 import 'package:audio_player/utils/song_list_view.dart';
 import 'package:audio_player/widget/common/empty_state.dart';
 import 'package:audio_player/widget/common/playback_error.dart';
+import 'package:audio_player/widget/common/storage_permission_dialog.dart';
 import 'package:audio_player/widget/library/add_to_playlist_sheet.dart';
 import 'package:audio_player/widget/library/library_app_bar.dart';
 import 'package:audio_player/widget/library/library_song_list.dart';
@@ -71,7 +72,22 @@ class PlayListPageState extends State<PlayListPage> {
   Future<void> _importFolder() async {
     setState(() => _isLoading = true);
     try {
-      if (!await requestStoragePermission(context)) return;
+      final StoragePermissionOutcome outcome;
+      try {
+        outcome = await requestAudioPermission();
+      } on Object catch (e) {
+        debugPrint('Vérification de la permission impossible : $e');
+        if (mounted) {
+          _toast("Impossible de vérifier l'autorisation d'accès aux fichiers");
+        }
+        return;
+      }
+      if (outcome != StoragePermissionOutcome.granted) {
+        if (!mounted) return;
+        setState(() => _isLoading = false);
+        await showStoragePermissionDialog(context, outcome);
+        return;
+      }
       final dir = await FileService.pickDirectory();
       if (dir == null) return;
       final (:songs, :skipped) = await SongLoader.fromDirectory(dir);
@@ -96,7 +112,7 @@ class PlayListPageState extends State<PlayListPage> {
     await audioService.removeAt(index);
     if (!mounted) return;
     _toast(
-      "« ${song.title ?? 'Sans titre'} » supprimé",
+      "« ${song.displayTitle} » supprimé",
       action: SnackBarAction(
         label: "Annuler",
         onPressed: () => _undoRemove(index, song),

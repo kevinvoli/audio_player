@@ -1,5 +1,6 @@
 import 'package:audio_metadata_reader/audio_metadata_reader.dart';
 import 'package:audio_player/utils/lrc_parser.dart';
+import 'package:path/path.dart' as p;
 
 class Song {
   final String? title;
@@ -43,6 +44,16 @@ class Song {
       picture: meta.pictures.isNotEmpty ? meta.pictures.first : null,
       lyrics: lyrics,
     );
+  }
+
+  /// Titre à afficher : le titre des métadonnées, ou à défaut le nom du fichier
+  /// sans sa dernière extension (titre absent ou blanc).
+  String get displayTitle {
+    final value = title;
+    if (value == null || value.trim().isEmpty) {
+      return p.basenameWithoutExtension(path);
+    }
+    return value;
   }
 
   @override

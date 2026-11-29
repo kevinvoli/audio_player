@@ -4,6 +4,7 @@ import 'package:audio_player/model/song.dart';
 import 'package:audio_player/services/persistence_service.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:just_audio/just_audio.dart';
+import 'package:just_audio_background/just_audio_background.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -261,6 +262,461 @@ void main() {
         expect(await PersistenceService.loadPosition(), Duration.zero);
       },
     );
+  });
+
+  group('MediaItem et pochettes', () {
+    Uri artFor(Song s) => Uri.file('/cache/${s.title}.jpg');
+
+    List<MediaItem> tagsOf(List<AudioSource> sources) =>
+        sources.cast<UriAudioSource>().map((s) => s.tag as MediaItem).toList();
+
+    test(
+      'loadQueue : chaque source porte un MediaItem avec sa pochette',
+      () async {
+        final hh = PlayerHarness(resolveArtwork: (s) async => artFor(s));
+        addTearDown(hh.dispose);
+        final songs = buildSongs(2);
+
+        await hh.service.loadQueue(songs);
+
+        final sources =
+            verify(
+                  () => hh.player.setAudioSources(
+                    captureAny(),
+                    initialIndex: any(named: 'initialIndex'),
+                    initialPosition: any(named: 'initialPosition'),
+                  ),
+                ).captured.single
+                as List<AudioSource>;
+        final tags = tagsOf(sources);
+        expect(tags.map((t) => t.id), paths(songs));
+        expect(tags.map((t) => t.title), ['Titre 0', 'Titre 1']);
+        expect(tags.map((t) => t.artUri), songs.map(artFor));
+      },
+    );
+
+    test('insertAt : la source insérée porte son MediaItem', () async {
+      final hh = PlayerHarness(resolveArtwork: (s) async => artFor(s));
+      addTearDown(hh.dispose);
+      await hh.service.loadQueue(buildSongs(2));
+      clearInteractions(hh.player);
+      final extra = buildSong(path: '/musique/x.mp3', title: 'Extra');
+
+      expect(await hh.service.insertAt(1, extra), isTrue);
+
+      final source =
+          verify(
+                () => hh.player.insertAudioSource(1, captureAny()),
+              ).captured.single
+              as UriAudioSource;
+      expect((source.tag as MediaItem).artUri, artFor(extra));
+    });
+
+    test(
+      'loadQueue dépassé pendant la préparation : le dernier appel gagne',
+      () async {
+        final slow = Completer<Uri?>();
+        final hh = PlayerHarness(
+          resolveArtwork: (s) =>
+              s.title == 'lent' ? slow.future : Future.value(),
+        );
+        addTearDown(hh.dispose);
+        final first = [buildSong(path: '/musique/l.mp3', title: 'lent')];
+        final second = buildSongs(2);
+
+        final firstLoad = hh.service.loadQueue(first);
+        await pumpEventQueue();
+        await hh.service.loadQueue(second);
+        slow.complete(null);
+        await firstLoad;
+
+        verify(
+          () => hh.player.setAudioSources(
+            any(),
+            initialIndex: any(named: 'initialIndex'),
+            initialPosition: any(named: 'initialPosition'),
+          ),
+        ).called(1);
+        expect(hh.service.queue.value, second);
+        expect(await PersistenceService.loadPlaylist(), paths(second));
+      },
+    );
+
+    test(
+      'onFirstPlay : appelé une seule fois, même après plusieurs lectures',
+      () async {
+        var calls = 0;
+        final hh = PlayerHarness(onFirstPlay: () async => calls++);
+        addTearDown(hh.dispose);
+
+        await hh.service.loadQueue(buildSongs(2), autoplay: true);
+        await hh.service.loadQueue(buildSongs(2), autoplay: true);
+        await hh.service.togglePlayPause();
+        await pumpEventQueue();
+
+        expect(calls, 1);
+      },
+    );
+
+    test('onFirstPlay en échec : la lecture démarre quand même', () async {
+      final hh = PlayerHarness(
+        onFirstPlay: () => Future<void>.error(StateError('refus')),
+      );
+      addTearDown(hh.dispose);
+
+      await hh.service.loadQueue(buildSongs(2), autoplay: true);
+      await pumpEventQueue();
+
+      verify(() => hh.player.play()).called(1);
+    });
+  });
+
+  group('loadQueue dépassé pendant la résolution des pochettes', () {
+    late Completer<Uri?> slow;
+    late PlayerHarness hh;
+    var firstPlays = 0;
+    var resolverFails = false;
+
+    List<Song> slowQueue() => [
+      buildSong(path: '/musique/lent.mp3', title: 'lent'),
+      buildSong(path: '/musique/lent2.mp3', title: 'lent2'),
+    ];
+
+    setUp(() {
+      slow = Completer<Uri?>();
+      firstPlays = 0;
+      resolverFails = false;
+      hh = PlayerHarness(
+        resolveArtwork: (s) {
+          if (resolverFails) {
+            return Future<Uri?>.error(StateError('cache illisible'));
+          }
+          return s.title?.startsWith('lent') ?? false
+              ? slow.future
+              : Future.value();
+        },
+        onFirstPlay: () async => firstPlays++,
+      );
+      addTearDown(hh.dispose);
+    });
+
+    test(
+      'appel abandonné : ni lecture, ni position, ni index persistés',
+      () async {
+        final abandoned = hh.service.loadQueue(
+          slowQueue(),
+          initialIndex: 1,
+          initialPosition: const Duration(seconds: 42),
+          autoplay: true,
+        );
+        await pumpEventQueue();
+        final winner = buildSongs(3);
+        await hh.service.loadQueue(winner, initialIndex: 2);
+        slow.complete(null);
+        await abandoned;
+        await pumpEventQueue();
+
+        verifyNever(() => hh.player.play());
+        expect(firstPlays, 0);
+        expect(hh.service.queue.value, winner);
+        expect(hh.service.currentIndex, 2);
+        expect(await PersistenceService.loadPlaylist(), paths(winner));
+        expect(await PersistenceService.loadCurrentIndex(), 2);
+        expect(await PersistenceService.loadPosition(), Duration.zero);
+      },
+    );
+
+    test('appel abandonné : aucune exception remontée', () async {
+      final abandoned = hh.service.loadQueue(slowQueue());
+      await pumpEventQueue();
+      await hh.service.loadQueue(buildSongs(2));
+      slow.complete(null);
+
+      await expectLater(abandoned, completes);
+    });
+
+    test('trois appels : seul le dernier atteint le player', () async {
+      final a = hh.service.loadQueue(slowQueue());
+      await pumpEventQueue();
+      final b = hh.service.loadQueue(slowQueue());
+      await pumpEventQueue();
+      final last = buildSongs(2);
+      await hh.service.loadQueue(last);
+      slow.complete(null);
+      await Future.wait([a, b]);
+
+      verify(
+        () => hh.player.setAudioSources(
+          any(),
+          initialIndex: any(named: 'initialIndex'),
+          initialPosition: any(named: 'initialPosition'),
+        ),
+      ).called(1);
+      expect(hh.service.queue.value, last);
+      expect(await PersistenceService.loadPlaylist(), paths(last));
+    });
+
+    test('dernier appel lent, précédent rapide : le dernier gagne', () async {
+      final fast = buildSongs(2);
+      final slowSongs = slowQueue();
+
+      await hh.service.loadQueue(fast);
+      final second = hh.service.loadQueue(slowSongs, initialIndex: 1);
+      await pumpEventQueue();
+      expect(hh.service.queue.value, fast);
+      slow.complete(null);
+      await second;
+
+      expect(hh.service.queue.value, slowSongs);
+      expect(hh.service.currentIndex, 1);
+      expect(await PersistenceService.loadPlaylist(), paths(slowSongs));
+    });
+
+    test('résolveur en échec : exception remontée, état intact', () async {
+      final existing = buildSongs(2);
+      await hh.service.loadQueue(existing);
+      clearInteractions(hh.player);
+      resolverFails = true;
+
+      await expectLater(
+        hh.service.loadQueue(slowQueue()),
+        throwsA(isA<StateError>()),
+      );
+
+      verifyNever(
+        () => hh.player.setAudioSources(
+          any(),
+          initialIndex: any(named: 'initialIndex'),
+          initialPosition: any(named: 'initialPosition'),
+        ),
+      );
+      expect(hh.service.queue.value, existing);
+      expect(await PersistenceService.loadPlaylist(), paths(existing));
+    });
+
+    test('résolveur en échec : les index émis restent suivis', () async {
+      hh.service.stableIndexStream.listen((_) {});
+      final songs = buildSongs(3);
+      await hh.service.loadQueue(songs);
+      resolverFails = true;
+      await expectLater(
+        hh.service.loadQueue(slowQueue()),
+        throwsA(isA<StateError>()),
+      );
+
+      hh.emitSequence(fakeSequence(3), 2);
+      await pumpEventQueue();
+
+      expect(hh.service.currentSong, songs[2]);
+    });
+
+    test('insertAt : résolveur en échec, file inchangée', () async {
+      final existing = buildSongs(2);
+      await hh.service.loadQueue(existing);
+      clearInteractions(hh.player);
+      resolverFails = true;
+
+      await expectLater(
+        hh.service.insertAt(1, buildSong(title: 'lent')),
+        throwsA(isA<StateError>()),
+      );
+
+      verifyNever(() => hh.player.insertAudioSource(any(), any()));
+      expect(hh.service.queue.value, existing);
+      expect(await PersistenceService.loadPlaylist(), paths(existing));
+    });
+  });
+
+  group('résolution des pochettes par lots', () {
+    List<Song> manySongs() => buildSongs(30);
+
+    List<MediaItem> tagsOfCaptured(PlayerHarness hh) {
+      final sources =
+          verify(
+                () => hh.player.setAudioSources(
+                  captureAny(),
+                  initialIndex: any(named: 'initialIndex'),
+                  initialPosition: any(named: 'initialPosition'),
+                ),
+              ).captured.single
+              as List<AudioSource>;
+      return sources
+          .cast<UriAudioSource>()
+          .map((s) => s.tag as MediaItem)
+          .toList();
+    }
+
+    test(
+      '30 morceaux : au plus 8 résolutions simultanées, ordre préservé',
+      () async {
+        var inFlight = 0;
+        var peak = 0;
+        var calls = 0;
+        final hh = PlayerHarness(
+          resolveArtwork: (s) async {
+            calls++;
+            inFlight++;
+            if (inFlight > peak) peak = inFlight;
+            await Future<void>.delayed(const Duration(milliseconds: 2));
+            inFlight--;
+            return Uri.file('/cache/${s.title}.jpg');
+          },
+        );
+        addTearDown(hh.dispose);
+        final songs = manySongs();
+
+        await hh.service.loadQueue(songs);
+
+        expect(calls, 30);
+        expect(peak, 8);
+        final tags = tagsOfCaptured(hh);
+        expect(tags.map((t) => t.id), paths(songs));
+        expect(
+          tags.map((t) => t.artUri),
+          songs.map((s) => Uri.file('/cache/${s.title}.jpg')),
+        );
+      },
+    );
+
+    test('moins de 8 morceaux : un seul lot, ordre préservé', () async {
+      final hh = PlayerHarness(
+        resolveArtwork: (s) async {
+          await Future<void>.delayed(
+            Duration(milliseconds: s.title == 'Titre 0' ? 5 : 0),
+          );
+          return null;
+        },
+      );
+      addTearDown(hh.dispose);
+      final songs = buildSongs(5);
+
+      await hh.service.loadQueue(songs);
+
+      expect(tagsOfCaptured(hh).map((t) => t.id), paths(songs));
+    });
+
+    test(
+      'abandon entre deux lots : les lots suivants ne sont pas résolus',
+      () async {
+        final gate = Completer<void>();
+        final resolved = <String>[];
+        final hh = PlayerHarness(
+          resolveArtwork: (s) async {
+            resolved.add(s.path);
+            if (s.title == 'Titre 0') await gate.future;
+            return null;
+          },
+        );
+        addTearDown(hh.dispose);
+        final winner = [
+          buildSong(path: '/musique/gagnant0.mp3', title: 'gagnant0'),
+          buildSong(path: '/musique/gagnant1.mp3', title: 'gagnant1'),
+        ];
+
+        final abandoned = hh.service.loadQueue(manySongs());
+        await pumpEventQueue();
+        await hh.service.loadQueue(winner);
+        gate.complete();
+        await abandoned;
+        await pumpEventQueue();
+
+        expect(
+          resolved.where((path) => path.startsWith('/musique/s')),
+          paths(manySongs().take(8).toList()),
+        );
+        verify(
+          () => hh.player.setAudioSources(
+            any(),
+            initialIndex: any(named: 'initialIndex'),
+            initialPosition: any(named: 'initialPosition'),
+          ),
+        ).called(1);
+        expect(hh.service.queue.value, winner);
+      },
+    );
+  });
+
+  group('onFirstPlay', () {
+    test('ni chargement sans autoplay ni pause ne le déclenchent', () async {
+      var calls = 0;
+      final hh = PlayerHarness(onFirstPlay: () async => calls++);
+      addTearDown(hh.dispose);
+      when(() => hh.player.playing).thenReturn(true);
+
+      await hh.service.loadQueue(buildSongs(2));
+      await hh.service.togglePlayPause();
+      await pumpEventQueue();
+
+      verify(() => hh.player.pause()).called(greaterThanOrEqualTo(1));
+      verifyNever(() => hh.player.play());
+      expect(calls, 0);
+    });
+
+    test('déclenché par la navigation, une seule fois au total', () async {
+      var calls = 0;
+      final hh = PlayerHarness(onFirstPlay: () async => calls++);
+      addTearDown(hh.dispose);
+      await hh.service.loadQueue(buildSongs(3));
+
+      await hh.service.seekToNext();
+      await hh.service.seekToIndex(2);
+      await hh.service.togglePlayPause();
+      await pumpEventQueue();
+
+      expect(calls, 1);
+    });
+
+    test('échec : jamais redemandé, la lecture continue', () async {
+      var calls = 0;
+      final hh = PlayerHarness(
+        onFirstPlay: () {
+          calls++;
+          return Future<void>.error(StateError('refus'));
+        },
+      );
+      addTearDown(hh.dispose);
+      await hh.service.loadQueue(buildSongs(3));
+
+      await hh.service.seekToNext();
+      await hh.service.seekToNext();
+      await pumpEventQueue();
+
+      expect(calls, 1);
+      verify(() => hh.player.play()).called(2);
+    });
+
+    test(
+      'exception synchrone (closure non async) : play() est appelé',
+      () async {
+        var calls = 0;
+        final hh = PlayerHarness(
+          onFirstPlay: () {
+            calls++;
+            throw StateError('refus synchrone');
+          },
+        );
+        addTearDown(hh.dispose);
+        await hh.service.loadQueue(buildSongs(2));
+
+        await hh.service.seekToNext();
+        await hh.service.seekToNext();
+        await pumpEventQueue();
+
+        expect(calls, 1);
+        verify(() => hh.player.play()).called(2);
+      },
+    );
+
+    test('demande qui ne se termine pas : play() n attend pas', () async {
+      final never = Completer<void>();
+      final hh = PlayerHarness(onFirstPlay: () => never.future);
+      addTearDown(hh.dispose);
+      await hh.service.loadQueue(buildSongs(2));
+
+      await hh.service.seekToNext();
+
+      verify(() => hh.player.play()).called(1);
+    });
   });
 
   group('queueState', () {

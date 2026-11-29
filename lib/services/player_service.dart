@@ -2,10 +2,12 @@ import 'dart:async';
 import 'dart:io';
 import 'package:audio_player/model/song.dart';
 import 'package:audio_player/services/ab_loop_controller.dart';
+import 'package:audio_player/services/artwork_cache.dart';
 import 'package:audio_player/services/audio_source_factory.dart';
 import 'package:audio_player/services/persistence_service.dart';
 import 'package:audio_player/services/sleep_timer_controller.dart';
 import 'package:audio_player/services/song_loader.dart';
+import 'package:audio_player/utils/permission.dart';
 import 'package:audio_player/utils/playback_logic.dart';
 import 'package:audio_player/utils/session_helper.dart';
 import 'package:flutter/foundation.dart';
@@ -16,6 +18,8 @@ class PlayerService {
   static final PlayerService _instance = PlayerService._(
     AudioPlayer(),
     SongLoader.fromPaths,
+    artworkFileUri,
+    requestNotificationPermissionOnce,
     autoSave: true,
   );
   factory PlayerService() => _instance;
@@ -24,13 +28,32 @@ class PlayerService {
   PlayerService.forTesting({
     required AudioPlayer player,
     Future<List<Song>> Function(List<String> paths)? loadSongs,
-  }) : this._(player, loadSongs ?? SongLoader.fromPaths, autoSave: false);
+    ArtworkResolver resolveArtwork = noArtwork,
+    Future<void> Function()? onFirstPlay,
+  }) : this._(
+         player,
+         loadSongs ?? SongLoader.fromPaths,
+         resolveArtwork,
+         onFirstPlay ?? _noop,
+         autoSave: false,
+       );
 
-  PlayerService._(this.player, this._loadSongs, {required bool autoSave})
-    : _autoSave = autoSave;
+  PlayerService._(
+    this.player,
+    this._loadSongs,
+    this._resolveArtwork,
+    this._onFirstPlay, {
+    required bool autoSave,
+  }) : _autoSave = autoSave;
+
+  static Future<void> _noop() async {}
+
+  static const _artworkBatchSize = 8;
 
   final AudioPlayer player;
   final Future<List<Song>> Function(List<String> paths) _loadSongs;
+  final ArtworkResolver _resolveArtwork;
+  final Future<void> Function() _onFirstPlay;
   final bool _autoSave;
 
   final ValueNotifier<List<Song>> _queue = ValueNotifier(const []);
@@ -69,6 +92,10 @@ class PlayerService {
   // Nombre de loadQueue en attente du player : les index émis pendant ce temps
   // visent la nouvelle file, pas `_queue`.
   int _pendingLoads = 0;
+  // Numéro du dernier loadQueue : un appel dépassé pendant la préparation des
+  // sources (pochettes) s'abandonne, le dernier appelé gagne.
+  int _loadGeneration = 0;
+  bool _firstPlayHandled = false;
   bool _watching = false;
   int? _lastSavedIndex;
   String? _lastSavedPath;
@@ -173,6 +200,14 @@ class PlayerService {
 
   // `play()` ne se termine qu'à la pause : on ne l'attend jamais.
   void _play() {
+    if (!_firstPlayHandled) {
+      _firstPlayHandled = true;
+      unawaited(
+        Future<void>.sync(_onFirstPlay).catchError((Object e) {
+          debugPrint('Permission de notification impossible : $e');
+        }),
+      );
+    }
     unawaited(
       player.play().catchError((Object e) {
         debugPrint('Lecture impossible : $e');
@@ -196,13 +231,16 @@ class PlayerService {
     if (songs.isEmpty) return;
     final newQueue = List<Song>.unmodifiable(songs);
     final index = initialIndex.clamp(0, newQueue.length - 1);
+    final generation = ++_loadGeneration;
     if (!autoplay) await player.pause();
+    final sources = await _toSources(newQueue, generation);
+    if (sources == null) return;
     PlayerException? failure;
     StackTrace? failureTrace;
     _pendingLoads++;
     try {
       await player.setAudioSources(
-        newQueue.map(toAudioSource).toList(),
+        sources,
         initialIndex: index,
         initialPosition: initialPosition,
       );
@@ -220,6 +258,27 @@ class PlayerService {
     await PersistenceService.savePosition(initialPosition);
     if (failure != null) Error.throwWithStackTrace(failure, failureTrace!);
     if (autoplay) _play();
+  }
+
+  /// Sources dans l'ordre de [songs], résolues par lots de
+  /// [_artworkBatchSize] (chaque pochette est écrite sur disque). Renvoie `null`
+  /// si un autre `loadQueue` a pris la main ([generation] dépassé) entre deux
+  /// lots.
+  Future<List<AudioSource>?> _toSources(
+    List<Song> songs,
+    int generation,
+  ) async {
+    final sources = <AudioSource>[];
+    for (var i = 0; i < songs.length; i += _artworkBatchSize) {
+      final batch = songs.skip(i).take(_artworkBatchSize);
+      sources.addAll(
+        await Future.wait(
+          batch.map((s) => toAudioSource(s, resolveArtwork: _resolveArtwork)),
+        ),
+      );
+      if (generation != _loadGeneration) return null;
+    }
+    return sources;
   }
 
   void _installQueue(List<Song> newQueue, int index) {
@@ -260,8 +319,8 @@ class PlayerService {
   }
 
   Future<bool> insertAt(int index, Song song) async {
+    final source = await toAudioSource(song, resolveArtwork: _resolveArtwork);
     final before = _queue.value;
-    final source = toAudioSource(song);
     final position = index.clamp(0, before.length);
     final previousIndex = _currentIndex;
     final wasEmpty = before.isEmpty;

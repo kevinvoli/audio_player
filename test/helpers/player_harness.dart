@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:audio_player/model/song.dart';
+import 'package:audio_player/services/audio_source_factory.dart';
 import 'package:audio_player/services/player_service.dart';
 import 'package:flutter/services.dart';
 import 'package:just_audio/just_audio.dart';
@@ -19,9 +20,18 @@ void registerAudioFallbacks() {
 /// Banc d'essai : `AudioPlayer` mocké avec des stubs minimaux, plus un flux
 /// `sequenceStateStream` pilotable via [emitSequence].
 class PlayerHarness {
-  PlayerHarness({Future<List<Song>> Function(List<String> paths)? loadSongs}) {
+  PlayerHarness({
+    Future<List<Song>> Function(List<String> paths)? loadSongs,
+    ArtworkResolver resolveArtwork = noArtwork,
+    Future<void> Function()? onFirstPlay,
+  }) {
     _stubDefaults();
-    service = PlayerService.forTesting(player: player, loadSongs: loadSongs);
+    service = PlayerService.forTesting(
+      player: player,
+      loadSongs: loadSongs,
+      resolveArtwork: resolveArtwork,
+      onFirstPlay: onFirstPlay,
+    );
   }
 
   final MockAudioPlayer player = MockAudioPlayer();

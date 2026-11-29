@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import 'package:audio_player/model/song.dart';
 import 'package:audio_player/services/song_loader.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:path/path.dart' as p;
@@ -33,6 +34,117 @@ void main() {
         expect(ext, startsWith('.'));
         expect(ext, ext.toLowerCase());
       }
+    });
+  });
+
+  group('parseLrc (paroles intégrées)', () {
+    test('texte absent, vide ou blanc : null', () {
+      expect(SongLoader.parseLrc(null), isNull);
+      expect(SongLoader.parseLrc(''), isNull);
+      expect(SongLoader.parseLrc('  \n '), isNull);
+    });
+
+    test('paroles non synchronisées : ignorées', () {
+      expect(SongLoader.parseLrc('Première ligne\nSeconde ligne'), isNull);
+    });
+
+    test('format LRC : lignes horodatées, fins de ligne CR/CRLF/LF', () {
+      final lyrics = SongLoader.parseLrc(
+        '[00:01.00]Un\r\n[00:02.00]Deux\r[00:03.00]Trois\n',
+      );
+
+      expect(lyrics!.map((l) => l.text), ['Un', 'Deux', 'Trois']);
+      expect(lyrics.last.timestamp, const Duration(seconds: 3));
+    });
+  });
+
+  group('paroles intégrées (ID3 USLT) et .lrc voisin', () {
+    const embedded = '[00:01.00]Intégrée un\n[00:02.00]Intégrée deux\n';
+    const sidecar = '[00:05.00]Voisine\n';
+
+    Future<File> mp3(String name, {String? lyrics}) =>
+        writeBytes(dir, name, buildMp3(title: 'Mp3', lyrics: lyrics));
+
+    List<String> texts(Song song) => song.lyrics!.map((l) => l.text).toList();
+
+    test('sans .lrc voisin : repli sur les paroles intégrées', () async {
+      final file = await mp3('a.mp3', lyrics: embedded);
+
+      final song = (await SongLoader.fromPaths([file.path])).single;
+
+      expect(song.title, 'Mp3');
+      expect(texts(song), ['Intégrée un', 'Intégrée deux']);
+      expect(song.lyrics!.first.timestamp, const Duration(seconds: 1));
+    });
+
+    test('paroles intégrées non horodatées : ignorées', () async {
+      final file = await mp3('b.mp3', lyrics: 'Juste du texte\nsans temps');
+
+      final song = (await SongLoader.fromPaths([file.path])).single;
+
+      expect(song.title, 'Mp3');
+      expect(song.lyrics, isNull);
+    });
+
+    test('ni .lrc ni paroles intégrées : null', () async {
+      final file = await mp3('c.mp3');
+
+      expect((await SongLoader.fromPaths([file.path])).single.lyrics, isNull);
+    });
+
+    test('.lrc voisin prioritaire sur les paroles intégrées', () async {
+      final file = await mp3('d.mp3', lyrics: embedded);
+      await writeText(dir, 'd.lrc', sidecar);
+
+      final song = (await SongLoader.fromPaths([file.path])).single;
+
+      expect(texts(song), ['Voisine']);
+    });
+
+    test('.lrc voisin sans horodatage : repli sur les intégrées', () async {
+      final file = await mp3('e.mp3', lyrics: embedded);
+      await writeText(dir, 'e.lrc', 'texte libre');
+
+      final song = (await SongLoader.fromPaths([file.path])).single;
+
+      expect(texts(song), ['Intégrée un', 'Intégrée deux']);
+    });
+
+    test('.lrc voisin illisible : repli sur les intégrées', () async {
+      final file = await mp3('f.mp3', lyrics: embedded);
+      await writeBytes(dir, 'f.lrc', const [0xFF, 0xFE, 0xFD, 0x80]);
+
+      final song = (await SongLoader.fromPaths([file.path])).single;
+
+      expect(texts(song), ['Intégrée un', 'Intégrée deux']);
+    });
+
+    test('fromDirectory applique la même priorité', () async {
+      await mp3('g.mp3', lyrics: embedded);
+      await mp3('h.mp3', lyrics: embedded);
+      await writeText(dir, 'h.lrc', sidecar);
+
+      final result = await SongLoader.fromDirectory(dir.path);
+
+      final byName = {for (final s in result.songs) p.basename(s.path): s};
+      expect(texts(byName['g.mp3']!), ['Intégrée un', 'Intégrée deux']);
+      expect(texts(byName['h.mp3']!), ['Voisine']);
+      expect(result.skipped, 0);
+    });
+
+    test('WAV : jamais de paroles intégrées (limite du lecteur)', () async {
+      final file = await wav('w.wav', title: 'Wav');
+
+      expect((await SongLoader.fromPaths([file.path])).single.lyrics, isNull);
+    });
+
+    test('idempotent : deux chargements, mêmes paroles', () async {
+      final file = await mp3('i.mp3', lyrics: embedded);
+
+      final first = (await SongLoader.fromPaths([file.path])).single;
+      final second = (await SongLoader.fromPaths([file.path])).single;
+
+      expect(texts(second), texts(first));
     });
   });
 

@@ -71,7 +71,7 @@ class MiniPlayerWidget extends StatelessWidget {
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
                                   Text(
-                                    song?.title ?? 'Sans titre',
+                                    song?.displayTitle ?? 'Sans titre',
                                     maxLines: 1,
                                     overflow: TextOverflow.ellipsis,
                                     style: const TextStyle(

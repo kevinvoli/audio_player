@@ -11,7 +11,7 @@ class TrackInfo extends StatelessWidget {
     return Column(
       children: [
         Text(
-          song.title ?? 'Titre inconnu',
+          song.displayTitle,
           textAlign: TextAlign.center,
           style: const TextStyle(
             fontSize: 22,

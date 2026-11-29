@@ -76,3 +76,45 @@ Future<File> writeBytes(Directory dir, String name, List<int> bytes) =>
 
 Future<File> writeText(Directory dir, String name, String content) =>
     writeBytes(dir, name, utf8.encode(content));
+
+/// MP3 minimal (3 trames MPEG-1 Layer III 128 kb/s 44,1 kHz) précédé d'un tag
+/// ID3v2.3 portant `TIT2` et, si fournies, des paroles `USLT` (Latin-1).
+/// Un WAV ne peut pas embarquer de paroles : audio_metadata_reader ne les lit
+/// que pour MP3, FLAC, OGG, MP4 et APE.
+Uint8List buildMp3({String? title, String? lyrics}) {
+  Uint8List frame(String id, List<int> content) =>
+      (BytesBuilder()
+            ..add(ascii.encode(id))
+            ..add(
+              (ByteData(4)..setUint32(0, content.length)).buffer.asUint8List(),
+            )
+            ..add(const [0, 0])
+            ..add(content))
+          .toBytes();
+
+  final frames = BytesBuilder();
+  if (title != null) frames.add(frame('TIT2', [0, ...latin1.encode(title)]));
+  if (lyrics != null) {
+    frames.add(
+      frame('USLT', [0, ...ascii.encode('eng'), 0, ...latin1.encode(lyrics)]),
+    );
+  }
+  final tagSize = frames.length;
+  final syncSafe = [
+    (tagSize >> 21) & 0x7f,
+    (tagSize >> 14) & 0x7f,
+    (tagSize >> 7) & 0x7f,
+    tagSize & 0x7f,
+  ];
+
+  final mpegFrame = Uint8List(417)..setAll(0, const [0xFF, 0xFB, 0x90, 0x00]);
+  return (BytesBuilder()
+        ..add(ascii.encode('ID3'))
+        ..add(const [3, 0, 0])
+        ..add(syncSafe)
+        ..add(frames.toBytes())
+        ..add(mpegFrame)
+        ..add(mpegFrame)
+        ..add(mpegFrame))
+      .toBytes();
+}

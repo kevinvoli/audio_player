@@ -18,7 +18,7 @@ List<Song> filterAndSortSongs(
     list = list
         .where(
           (s) =>
-              (s.title ?? '').toLowerCase().contains(q) ||
+              s.displayTitle.toLowerCase().contains(q) ||
               (s.artist ?? '').toLowerCase().contains(q),
         )
         .toList();
@@ -26,7 +26,7 @@ List<Song> filterAndSortSongs(
   return switch (sortMode) {
     SortMode.byTitle => _stableSorted(
       list,
-      (a, b) => (a.title ?? '').compareTo(b.title ?? ''),
+      (a, b) => a.displayTitle.compareTo(b.displayTitle),
     ),
     SortMode.byArtist => _stableSorted(
       list,

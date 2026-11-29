@@ -30,7 +30,7 @@ class SongTile extends StatelessWidget {
       selected: isCurrent,
       leading: ArtworkThumbnail(song: song),
       title: Text(
-        song.title ?? 'Sans titre',
+        song.displayTitle,
         maxLines: 1,
         overflow: TextOverflow.ellipsis,
         style: TextStyle(
