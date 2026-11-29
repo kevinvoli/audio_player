@@ -1,5 +1,5 @@
 import 'dart:io';
-import 'package:audio_player/services/audio_service.dart';
+import 'package:audio_player/services/player_service.dart';
 import 'package:audio_player/services/equalizer_service.dart';
 import 'package:flutter/material.dart';
 
@@ -37,7 +37,7 @@ class _EqualizerPageState extends State<EqualizerPage> {
       _error = null;
     });
     try {
-      final sessionId = AudioService().androidSessionId;
+      final sessionId = PlayerService().androidSessionId;
       if (sessionId == null) {
         throw Exception("Aucun flux audio actif.");
       }

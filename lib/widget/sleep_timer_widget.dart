@@ -1,7 +1,7 @@
 import 'dart:async';
-import 'dart:math' as math;
-import 'package:audio_player/services/audio_service.dart';
+import 'package:audio_player/services/player_service.dart';
 import 'package:audio_player/services/sleep_timer_controller.dart';
+import 'package:audio_player/utils/formatters.dart';
 import 'package:flutter/material.dart';
 
 class SleepTimerWidget extends StatefulWidget {
@@ -12,7 +12,7 @@ class SleepTimerWidget extends StatefulWidget {
 }
 
 class _SleepTimerWidgetState extends State<SleepTimerWidget> {
-  final SleepTimerController _controller = AudioService().sleepTimer;
+  final SleepTimerController _controller = PlayerService().sleepTimer;
   Timer? _ticker;
 
   static const _options = [15, 30, 45, 60];
@@ -89,13 +89,6 @@ class _SleepTimerWidgetState extends State<SleepTimerWidget> {
     );
   }
 
-  String _fmt(Duration remaining) {
-    final total = math.max(0, (remaining.inMilliseconds / 1000).ceil());
-    final m = (total ~/ 60).toString().padLeft(2, '0');
-    final s = (total % 60).toString().padLeft(2, '0');
-    return '$m:$s';
-  }
-
   @override
   Widget build(BuildContext context) {
     return ValueListenableBuilder<DateTime?>(
@@ -108,7 +101,11 @@ class _SleepTimerWidgetState extends State<SleepTimerWidget> {
           onPressed: _showSheet,
           icon: Icon(Icons.bedtime, size: 18, color: color),
           label: Text(
-            active ? _fmt(remaining) : "Veille",
+            active
+                ? formatDuration(
+                    Duration(seconds: (remaining.inMilliseconds / 1000).ceil()),
+                  )
+                : "Veille",
             style: TextStyle(color: color, fontSize: 13),
           ),
           style: TextButton.styleFrom(

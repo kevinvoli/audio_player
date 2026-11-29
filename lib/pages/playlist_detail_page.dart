@@ -1,9 +1,12 @@
-import 'dart:io';
-import 'package:audio_player/database/playlist_dao.dart';
 import 'package:audio_player/model/playlist.dart';
 import 'package:audio_player/model/song.dart';
-import 'package:audio_metadata_reader/audio_metadata_reader.dart';
-import 'package:audio_player/services/audio_service.dart';
+import 'package:audio_player/services/player_service.dart';
+import 'package:audio_player/services/playlist_service.dart';
+import 'package:audio_player/services/song_loader.dart';
+import 'package:audio_player/widget/common/empty_state.dart';
+import 'package:audio_player/widget/common/playback_error.dart';
+import 'package:audio_player/widget/common/song_tile.dart';
+import 'package:audio_player/widget/common/swipe_to_delete.dart';
 import 'package:flutter/material.dart';
 import 'package:just_audio/just_audio.dart';
 
@@ -27,20 +30,13 @@ class _PlaylistDetailPageState extends State<PlaylistDetailPage> {
   }
 
   Future<void> _load() async {
-    final p = await PlaylistDao.getPlaylist(widget.playlistId);
+    final p = await PlaylistService.getById(widget.playlistId);
     if (!mounted) return;
     if (p == null) {
       Navigator.pop(context);
       return;
     }
-
-    final songs = <Song>[];
-    for (final path in p.songPaths) {
-      final file = File(path);
-      if (!await file.exists()) continue;
-      final meta = readMetadata(file, getImage: true);
-      songs.add(Song.fromMetadata(meta, path: path));
-    }
+    final songs = await SongLoader.fromPaths(p.songPaths);
     if (mounted) {
       setState(() {
         _playlist = p;
@@ -52,36 +48,25 @@ class _PlaylistDetailPageState extends State<PlaylistDetailPage> {
 
   Future<void> _removeSong(String path) async {
     setState(() => _songs.removeWhere((s) => s.path == path));
-    await PlaylistDao.removeSong(widget.playlistId, path);
+    await PlaylistService.removeSong(widget.playlistId, path);
   }
 
   Future<void> _playFrom(int index) async {
-    final audioService = AudioService();
-    if (_songs.isEmpty || audioService.isRestoring.value) return;
     try {
-      await audioService.replaceQueue(_songs, initialIndex: index);
+      await PlayerService().loadQueue(
+        _songs,
+        initialIndex: index,
+        autoplay: true,
+      );
     } on PlayerException {
-      if (mounted) {
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(const SnackBar(content: Text("Lecture impossible")));
-      }
-      return;
+      if (mounted) showPlaybackError(context);
     }
-    await audioService.player.play();
   }
-
-  Widget _artPlaceholder() => Container(
-    width: 48,
-    height: 48,
-    color: Theme.of(context).colorScheme.primaryContainer,
-    child: const Icon(Icons.music_note, size: 24),
-  );
 
   @override
   Widget build(BuildContext context) {
     return ValueListenableBuilder<bool>(
-      valueListenable: AudioService().isRestoring,
+      valueListenable: PlayerService().isRestoring,
       builder: (context, restoring, _) => _buildScaffold(restoring),
     );
   }
@@ -103,67 +88,21 @@ class _PlaylistDetailPageState extends State<PlaylistDetailPage> {
       body: _loading
           ? const Center(child: CircularProgressIndicator())
           : _songs.isEmpty
-          ? Center(
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Icon(Icons.music_off, size: 64, color: Colors.grey.shade400),
-                  const SizedBox(height: 16),
-                  const Text(
-                    "Playlist vide",
-                    style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
-                  ),
-                  const SizedBox(height: 8),
-                  Text(
-                    "Ajoutez des morceaux depuis\nMa Musique (appui long)",
-                    textAlign: TextAlign.center,
-                    style: TextStyle(color: Colors.grey.shade600),
-                  ),
-                ],
-              ),
+          ? const EmptyState(
+              icon: Icons.music_off,
+              title: "Playlist vide",
+              subtitle: "Ajoutez des morceaux depuis\nMa Musique (appui long)",
             )
           : ListView.separated(
               itemCount: _songs.length,
-              separatorBuilder: (_, __) => const Divider(height: 1),
+              separatorBuilder: (_, _) => const Divider(height: 1),
               itemBuilder: (_, i) {
                 final song = _songs[i];
-                return Dismissible(
-                  key: ValueKey(song.path),
-                  direction: DismissDirection.endToStart,
-                  background: Container(
-                    alignment: Alignment.centerRight,
-                    padding: const EdgeInsets.only(right: 20),
-                    color: Colors.red.shade400,
-                    child: const Icon(Icons.delete, color: Colors.white),
-                  ),
-                  onDismissed: (_) => _removeSong(song.path),
-                  child: ListTile(
-                    contentPadding: const EdgeInsets.symmetric(
-                      horizontal: 16,
-                      vertical: 4,
-                    ),
-                    leading: ClipRRect(
-                      borderRadius: BorderRadius.circular(4),
-                      child: song.picture != null
-                          ? Image.memory(
-                              song.picture!.bytes,
-                              width: 48,
-                              height: 48,
-                              fit: BoxFit.cover,
-                              errorBuilder: (_, __, ___) => _artPlaceholder(),
-                            )
-                          : _artPlaceholder(),
-                    ),
-                    title: Text(
-                      song.title ?? "Sans titre",
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                    subtitle: Text(
-                      song.artist ?? "",
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                    ),
+                return SwipeToDelete(
+                  itemKey: song.path,
+                  onDismissed: () => _removeSong(song.path),
+                  child: SongTile(
+                    song: song,
                     onTap: restoring ? null : () => _playFrom(i),
                   ),
                 );

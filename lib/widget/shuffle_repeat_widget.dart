@@ -1,4 +1,4 @@
-import 'package:audio_player/services/audio_service.dart';
+import 'package:audio_player/services/player_service.dart';
 import 'package:flutter/material.dart';
 import 'package:just_audio/just_audio.dart';
 
@@ -7,7 +7,7 @@ class ShuffleRepeatWidget extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final audioService = AudioService();
+    final audioService = PlayerService();
     final player = audioService.player;
 
     return Row(
@@ -19,10 +19,7 @@ class ShuffleRepeatWidget extends StatelessWidget {
           builder: (context, snapshot) {
             final shuffleEnabled = snapshot.data ?? false;
             return IconButton(
-              onPressed: () async {
-                await player.setShuffleModeEnabled(!shuffleEnabled);
-                if (!shuffleEnabled) await player.shuffle();
-              },
+              onPressed: audioService.toggleShuffle,
               icon: Icon(
                 Icons.shuffle,
                 color: shuffleEnabled ? Colors.purpleAccent : Colors.white38,
@@ -62,14 +59,7 @@ class ShuffleRepeatWidget extends StatelessWidget {
             };
 
             return IconButton(
-              onPressed: () {
-                final next = switch (loopMode) {
-                  LoopMode.off => LoopMode.all,
-                  LoopMode.all => LoopMode.one,
-                  LoopMode.one => LoopMode.off,
-                };
-                player.setLoopMode(next);
-              },
+              onPressed: audioService.cycleLoopMode,
               icon: Icon(icon, color: color, size: 28),
               tooltip: tooltip,
             );

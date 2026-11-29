@@ -11,12 +11,6 @@ class Playlist {
     this.songPaths = const [],
   });
 
-  Map<String, dynamic> toMap() => {
-    'id': id,
-    'name': name,
-    'created_at': createdAt.millisecondsSinceEpoch,
-  };
-
   factory Playlist.fromMap(Map<String, dynamic> map) => Playlist(
     id: map['id'] as int?,
     name: map['name'] as String,

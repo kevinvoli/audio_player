@@ -1,10 +1,10 @@
-import 'dart:io';
-import 'package:audio_metadata_reader/audio_metadata_reader.dart';
-import 'package:audio_player/database/playlist_dao.dart';
 import 'package:audio_player/model/playlist.dart';
-import 'package:audio_player/model/song.dart';
 import 'package:audio_player/pages/playlist_detail_page.dart';
-import 'package:audio_player/services/audio_service.dart';
+import 'package:audio_player/services/player_service.dart';
+import 'package:audio_player/services/playlist_service.dart';
+import 'package:audio_player/utils/formatters.dart';
+import 'package:audio_player/widget/common/empty_state.dart';
+import 'package:audio_player/widget/common/playback_error.dart';
 import 'package:flutter/material.dart';
 import 'package:just_audio/just_audio.dart';
 
@@ -26,7 +26,7 @@ class _PlaylistsPageState extends State<PlaylistsPage> {
   }
 
   Future<void> _load() async {
-    final list = await PlaylistDao.getAllPlaylists();
+    final list = await PlaylistService.getAll();
     if (mounted) {
       setState(() {
         _playlists = list;
@@ -38,14 +38,14 @@ class _PlaylistsPageState extends State<PlaylistsPage> {
   Future<void> _createPlaylist() async {
     final name = await _promptName(context, "Nouvelle playlist", "");
     if (name == null || name.trim().isEmpty) return;
-    await PlaylistDao.createPlaylist(name.trim());
+    await PlaylistService.create(name.trim());
     await _load();
   }
 
   Future<void> _renamePlaylist(Playlist p) async {
     final name = await _promptName(context, "Renommer", p.name);
     if (name == null || name.trim().isEmpty) return;
-    await PlaylistDao.renamePlaylist(p.id!, name.trim());
+    await PlaylistService.rename(p.id!, name.trim());
     await _load();
   }
 
@@ -68,46 +68,32 @@ class _PlaylistsPageState extends State<PlaylistsPage> {
       ),
     );
     if (ok != true) return;
-    await PlaylistDao.deletePlaylist(p.id!);
+    await PlaylistService.delete(p.id!);
     await _load();
   }
 
   Future<void> _playPlaylist(Playlist p) async {
-    if (AudioService().isRestoring.value) return;
+    final messenger = ScaffoldMessenger.of(context);
     if (p.songPaths.isEmpty) {
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(const SnackBar(content: Text("Cette playlist est vide")));
+      messenger.showSnackBar(
+        const SnackBar(content: Text("Cette playlist est vide")),
+      );
       return;
     }
-
-    final audioService = AudioService();
-    final songs = <Song>[];
-    for (final path in p.songPaths) {
-      final file = File(path);
-      if (!await file.exists()) continue;
-      final meta = readMetadata(file, getImage: true);
-      songs.add(Song.fromMetadata(meta, path: path));
-    }
-    if (songs.isEmpty) return;
-
+    final bool played;
     try {
-      await audioService.replaceQueue(songs);
+      played = await PlaylistService.play(p);
     } on PlayerException {
-      if (mounted) {
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(const SnackBar(content: Text("Lecture impossible")));
-      }
+      if (mounted) showPlaybackError(context);
       return;
     }
-    await audioService.player.play();
-
-    if (mounted) {
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text("Lecture de « ${p.name} »")));
-    }
+    messenger.showSnackBar(
+      SnackBar(
+        content: Text(
+          played ? "Lecture de « ${p.name} »" : "Aucun morceau disponible",
+        ),
+      ),
+    );
   }
 
   static Future<String?> _promptName(
@@ -144,9 +130,7 @@ class _PlaylistsPageState extends State<PlaylistsPage> {
     return Scaffold(
       appBar: AppBar(
         backgroundColor: Theme.of(context).colorScheme.inversePrimary,
-        title: Text(
-          "${_playlists.length} playlist${_playlists.length != 1 ? 's' : ''}",
-        ),
+        title: Text(pluralize(_playlists.length, 'playlist')),
       ),
       floatingActionButton: FloatingActionButton(
         heroTag: 'fab_new_playlist',
@@ -157,10 +141,14 @@ class _PlaylistsPageState extends State<PlaylistsPage> {
       body: _loading
           ? const Center(child: CircularProgressIndicator())
           : _playlists.isEmpty
-          ? _buildEmpty()
+          ? const EmptyState(
+              icon: Icons.playlist_add,
+              title: "Aucune playlist",
+              subtitle: "Appuyez sur + pour créer votre première playlist",
+            )
           : ListView.separated(
               itemCount: _playlists.length,
-              separatorBuilder: (_, __) => const Divider(height: 1),
+              separatorBuilder: (_, _) => const Divider(height: 1),
               itemBuilder: (_, i) => _tile(_playlists[i]),
             ),
     );
@@ -174,14 +162,14 @@ class _PlaylistsPageState extends State<PlaylistsPage> {
       ),
       title: Text(p.name, maxLines: 1, overflow: TextOverflow.ellipsis),
       subtitle: Text(
-        "${p.songPaths.length} morceau${p.songPaths.length != 1 ? 'x' : ''}",
+        pluralize(p.songPaths.length, 'morceau', 'morceaux'),
         style: const TextStyle(fontSize: 12),
       ),
       trailing: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
           ValueListenableBuilder<bool>(
-            valueListenable: AudioService().isRestoring,
+            valueListenable: PlayerService().isRestoring,
             builder: (context, restoring, _) => IconButton(
               icon: const Icon(Icons.play_circle_outline),
               tooltip: "Lire tout",
@@ -212,28 +200,6 @@ class _PlaylistsPageState extends State<PlaylistsPage> {
         );
         await _load();
       },
-    );
-  }
-
-  Widget _buildEmpty() {
-    return Center(
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          Icon(Icons.playlist_add, size: 80, color: Colors.grey.shade400),
-          const SizedBox(height: 20),
-          const Text(
-            "Aucune playlist",
-            style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
-          ),
-          const SizedBox(height: 8),
-          Text(
-            "Appuyez sur + pour créer votre première playlist",
-            textAlign: TextAlign.center,
-            style: TextStyle(fontSize: 14, color: Colors.grey.shade600),
-          ),
-        ],
-      ),
     );
   }
 }

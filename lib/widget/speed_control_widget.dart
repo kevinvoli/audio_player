@@ -1,4 +1,4 @@
-import 'package:audio_player/services/audio_service.dart';
+import 'package:audio_player/services/player_service.dart';
 import 'package:flutter/material.dart';
 
 const _speeds = [0.5, 0.75, 1.0, 1.25, 1.5, 2.0];
@@ -46,7 +46,7 @@ class SpeedControlWidget extends StatelessWidget {
                         )
                       : null,
                   onTap: () {
-                    AudioService().player.setSpeed(speed);
+                    PlayerService().setSpeed(speed);
                     Navigator.pop(context);
                   },
                 );
@@ -60,7 +60,7 @@ class SpeedControlWidget extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final player = AudioService().player;
+    final player = PlayerService().player;
 
     return StreamBuilder<double>(
       stream: player.speedStream,

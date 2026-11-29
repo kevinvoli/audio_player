@@ -1,10 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:audio_player/model/ab_loop.dart';
-import 'package:audio_player/services/audio_service.dart';
+import 'package:audio_player/services/player_service.dart';
+import 'package:audio_player/utils/formatters.dart';
 import 'package:audio_player/utils/playback_logic.dart';
 
 class ProgressBar extends StatefulWidget {
-  final audioService = AudioService();
+  final audioService = PlayerService();
 
   ProgressBar({super.key});
 
@@ -95,11 +96,11 @@ class _ProgressBarState extends State<ProgressBar> {
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
                 Text(
-                  _formatTime(Duration(milliseconds: displayed.round())),
+                  formatDuration(Duration(milliseconds: displayed.round())),
                   style: const TextStyle(color: Colors.white70),
                 ),
                 Text(
-                  _formatTime(duration ?? Duration.zero),
+                  formatDuration(duration ?? Duration.zero),
                   style: const TextStyle(color: Colors.white70),
                 ),
               ],
@@ -118,15 +119,10 @@ class _ProgressBarState extends State<ProgressBar> {
   );
 
   Future<void> _seekTo(double milliseconds) async {
-    await widget.audioService.player.seek(
+    await widget.audioService.seek(
       Duration(milliseconds: milliseconds.round()),
     );
     if (mounted) setState(() => _dragValue = null);
-  }
-
-  String _formatTime(Duration d) {
-    String twoDigits(int n) => n.toString().padLeft(2, '0');
-    return '${twoDigits(d.inMinutes.remainder(60))}:${twoDigits(d.inSeconds.remainder(60))}';
   }
 
   Widget loopButton(Duration position) {

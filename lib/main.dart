@@ -1,19 +1,15 @@
 import 'dart:async';
 
-import 'package:audio_player/services/audio_service.dart';
+import 'package:audio_player/services/player_service.dart';
+import 'package:audio_player/services/theme_controller.dart';
 import 'package:audio_player/widget/nav_bar_widget.dart';
 import 'package:flutter/material.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 
-final themeModeNotifier = ValueNotifier<ThemeMode>(ThemeMode.dark);
-
-void main() async {
+Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  final prefs = await SharedPreferences.getInstance();
-  final isDark = prefs.getBool('theme_dark') ?? true;
-  themeModeNotifier.value = isDark ? ThemeMode.dark : ThemeMode.light;
+  await loadThemeMode();
 
-  final audioService = AudioService();
+  final audioService = PlayerService();
   await audioService.initSession();
   runApp(const MyApp());
   unawaited(audioService.restoreSession());
@@ -47,11 +43,4 @@ class MyApp extends StatelessWidget {
       },
     );
   }
-}
-
-Future<void> toggleTheme() async {
-  final isDark = themeModeNotifier.value == ThemeMode.dark;
-  themeModeNotifier.value = isDark ? ThemeMode.light : ThemeMode.dark;
-  final prefs = await SharedPreferences.getInstance();
-  await prefs.setBool('theme_dark', !isDark);
 }

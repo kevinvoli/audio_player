@@ -1,0 +1,37 @@
+import 'package:audio_player/widget/player/dominant_color_controller.dart';
+import 'package:flutter/material.dart';
+
+class DominantColorBackground extends StatelessWidget {
+  final DominantColorController controller;
+  final Widget child;
+
+  const DominantColorBackground({
+    super.key,
+    required this.controller,
+    required this.child,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return ValueListenableBuilder<Color>(
+      valueListenable: controller,
+      child: child,
+      builder: (context, color, child) => TweenAnimationBuilder<Color?>(
+        tween: ColorTween(end: color),
+        duration: const Duration(milliseconds: 700),
+        curve: Curves.easeInOut,
+        child: child,
+        builder: (_, animated, child) => DecoratedBox(
+          decoration: BoxDecoration(
+            gradient: LinearGradient(
+              colors: [animated ?? color, Colors.black87],
+              begin: Alignment.topCenter,
+              end: Alignment.bottomCenter,
+            ),
+          ),
+          child: child,
+        ),
+      ),
+    );
+  }
+}

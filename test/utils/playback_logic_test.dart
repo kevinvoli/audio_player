@@ -167,6 +167,49 @@ void main() {
     });
   });
 
+  group('shouldRestartTrack', () {
+    test('seuil de redémarrage : 3 secondes', () {
+      expect(restartThreshold, const Duration(seconds: 3));
+    });
+
+    test('au-delà du seuil avec précédent : redémarre la piste', () {
+      expect(
+        shouldRestartTrack(const Duration(seconds: 4), hasPrevious: true),
+        isTrue,
+      );
+    });
+
+    test('exactement au seuil avec précédent : change de piste', () {
+      expect(shouldRestartTrack(restartThreshold, hasPrevious: true), isFalse);
+    });
+
+    test('juste au-dessus du seuil : redémarre', () {
+      expect(
+        shouldRestartTrack(
+          restartThreshold + const Duration(milliseconds: 1),
+          hasPrevious: true,
+        ),
+        isTrue,
+      );
+    });
+
+    test('en deçà du seuil avec précédent : change de piste', () {
+      expect(shouldRestartTrack(Duration.zero, hasPrevious: true), isFalse);
+      expect(
+        shouldRestartTrack(const Duration(seconds: 1), hasPrevious: true),
+        isFalse,
+      );
+    });
+
+    test('sans précédent : redémarre quelle que soit la position', () {
+      expect(shouldRestartTrack(Duration.zero, hasPrevious: false), isTrue);
+      expect(
+        shouldRestartTrack(const Duration(minutes: 5), hasPrevious: false),
+        isTrue,
+      );
+    });
+  });
+
   group('skipSequenceTransitions', () {
     late StreamController<_FakeState> controller;
     late List<String> emitted;

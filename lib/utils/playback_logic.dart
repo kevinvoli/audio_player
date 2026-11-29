@@ -28,6 +28,13 @@ bool shouldLoopBack(Duration position, AbLoop? loop) {
   return end != null && position >= end;
 }
 
+const restartThreshold = Duration(seconds: 3);
+
+/// « Précédent » revient au début de la piste au-delà du seuil (strictement),
+/// ou quand il n'y a pas de piste précédente ; sinon il change de morceau.
+bool shouldRestartTrack(Duration position, {required bool hasPrevious}) =>
+    !hasPrevious || position > restartThreshold;
+
 int indexAfterRemoval({required int currentIndex, required int removedIndex}) =>
     removedIndex < currentIndex ? currentIndex - 1 : currentIndex;
 

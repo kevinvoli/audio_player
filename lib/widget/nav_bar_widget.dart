@@ -1,8 +1,8 @@
-import 'package:audio_player/main.dart';
 import 'package:audio_player/pages/home_page.dart';
 import 'package:audio_player/pages/play_list_page.dart';
 import 'package:audio_player/pages/playlists_page.dart';
-import 'package:audio_player/services/audio_service.dart';
+import 'package:audio_player/services/player_service.dart';
+import 'package:audio_player/services/theme_controller.dart';
 import 'package:audio_player/widget/mini_player_widget.dart';
 import 'package:flutter/material.dart';
 
@@ -14,31 +14,29 @@ class NavBarWidget extends StatefulWidget {
 }
 
 class NavBarWidgetState extends State<NavBarWidget> {
+  static const _themeDestination = 3;
+
+  final audioService = PlayerService();
   int currentPageIndex = 0;
 
   late final List<Widget> _pages = [
     HomePage(onGoToPlaylist: () => setState(() => currentPageIndex = 1)),
-    PlayListPage(),
+    const PlayListPage(),
     const PlaylistsPage(),
   ];
 
   @override
   Widget build(BuildContext context) {
-    final audioService = AudioService();
-
     return ListenableBuilder(
-      listenable: Listenable.merge([
-        audioService.isRestoring,
-        audioService.queueRevision,
-      ]),
-      builder: (context, _) => _buildScaffold(audioService),
+      listenable: audioService.queueState,
+      builder: (context, _) => _buildScaffold(),
     );
   }
 
-  Widget _buildScaffold(AudioService audioService) {
+  Widget _buildScaffold() {
     final showMini =
         (currentPageIndex == 1 || currentPageIndex == 2) &&
-        audioService.musics.isNotEmpty;
+        audioService.queue.value.isNotEmpty;
 
     return Scaffold(
       body: IndexedStack(
@@ -54,11 +52,9 @@ class NavBarWidgetState extends State<NavBarWidget> {
           if (showMini)
             MiniPlayerWidget(onTap: () => setState(() => currentPageIndex = 0)),
           NavigationBar(
-            selectedIndex: currentPageIndex > 2
-                ? currentPageIndex
-                : currentPageIndex,
+            selectedIndex: currentPageIndex,
             onDestinationSelected: (int index) {
-              if (index == 3) {
+              if (index == _themeDestination) {
                 toggleTheme();
               } else {
                 setState(() => currentPageIndex = index);
@@ -83,7 +79,7 @@ class NavBarWidgetState extends State<NavBarWidget> {
               NavigationDestination(
                 icon: ValueListenableBuilder<ThemeMode>(
                   valueListenable: themeModeNotifier,
-                  builder: (_, mode, __) => Icon(
+                  builder: (_, mode, _) => Icon(
                     mode == ThemeMode.dark
                         ? Icons.light_mode_outlined
                         : Icons.dark_mode_outlined,
@@ -91,7 +87,7 @@ class NavBarWidgetState extends State<NavBarWidget> {
                 ),
                 selectedIcon: ValueListenableBuilder<ThemeMode>(
                   valueListenable: themeModeNotifier,
-                  builder: (_, mode, __) => Icon(
+                  builder: (_, mode, _) => Icon(
                     mode == ThemeMode.dark ? Icons.light_mode : Icons.dark_mode,
                   ),
                 ),

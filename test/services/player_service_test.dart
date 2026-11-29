@@ -1,0 +1,1245 @@
+import 'dart:async';
+
+import 'package:audio_player/model/song.dart';
+import 'package:audio_player/services/persistence_service.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:just_audio/just_audio.dart';
+import 'package:mocktail/mocktail.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+import '../factories/song_factory.dart';
+import '../helpers/player_harness.dart';
+
+void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+
+  late PlayerHarness h;
+
+  setUpAll(registerAudioFallbacks);
+
+  setUp(() {
+    SharedPreferences.setMockInitialValues({});
+    h = PlayerHarness();
+  });
+
+  tearDown(() => h.dispose());
+
+  List<String> paths(List<Song> songs) => songs.map((s) => s.path).toList();
+
+  VerificationResult verifySetAudioSources(
+    PlayerHarness harness, {
+    int? initialIndex,
+    Duration? initialPosition,
+  }) => verify(
+    () => harness.player.setAudioSources(
+      any(),
+      initialIndex: initialIndex ?? any(named: 'initialIndex'),
+      initialPosition: initialPosition ?? any(named: 'initialPosition'),
+    ),
+  );
+
+  void stubSetAudioSourcesThrows(PlayerHarness harness, Object error) {
+    when(
+      () => harness.player.setAudioSources(
+        any(),
+        initialIndex: any(named: 'initialIndex'),
+        initialPosition: any(named: 'initialPosition'),
+      ),
+    ).thenAnswer((_) => Future<Duration?>.error(error));
+  }
+
+  Future<List<Song>> loaded(int count, {int index = 0}) async {
+    final songs = buildSongs(count);
+    await h.service.loadQueue(songs, initialIndex: index);
+    clearInteractions(h.player);
+    return songs;
+  }
+
+  Future<void> expectPersisted(
+    List<Song> songs, {
+    required int index,
+    Duration? position,
+  }) async {
+    expect(await PersistenceService.loadPlaylist(), paths(songs));
+    expect(await PersistenceService.loadCurrentIndex(), index);
+    expect(await PersistenceService.loadCurrentPath(), songs[index].path);
+    if (position != null) {
+      expect(await PersistenceService.loadPosition(), position);
+    }
+  }
+
+  group('état initial', () {
+    test('file vide, index 0, aucun morceau courant', () {
+      expect(h.service.queue.value, isEmpty);
+      expect(h.service.isRestoring.value, isFalse);
+      expect(h.service.currentIndex, 0);
+      expect(h.service.currentSong, isNull);
+    });
+  });
+
+  group('loadQueue', () {
+    test('liste vide : aucun effet', () async {
+      await h.service.loadQueue(const []);
+      verifyNever(() => h.player.pause());
+      verifyNever(
+        () => h.player.setAudioSources(
+          any(),
+          initialIndex: any(named: 'initialIndex'),
+          initialPosition: any(named: 'initialPosition'),
+        ),
+      );
+      expect(h.service.queue.value, isEmpty);
+    });
+
+    test('sans autoplay : pause avant setAudioSources, pas de play, état + '
+        'persistance alignés', () async {
+      final songs = buildSongs(3);
+      await h.service.loadQueue(
+        songs,
+        initialIndex: 1,
+        initialPosition: const Duration(seconds: 42),
+      );
+      await pumpEventQueue();
+
+      verifyInOrder([
+        () => h.player.pause(),
+        () => h.player.setAudioSources(
+          any(),
+          initialIndex: 1,
+          initialPosition: const Duration(seconds: 42),
+        ),
+      ]);
+      verifyNever(() => h.player.play());
+      expect(h.service.queue.value, songs);
+      expect(h.service.currentIndex, 1);
+      expect(h.service.currentSong, songs[1]);
+      await expectPersisted(
+        songs,
+        index: 1,
+        position: const Duration(seconds: 42),
+      );
+    });
+
+    test('les sources envoyées au player suivent les chemins', () async {
+      final songs = buildSongs(2);
+      await h.service.loadQueue(songs);
+      final sources =
+          verify(
+                () => h.player.setAudioSources(
+                  captureAny(),
+                  initialIndex: any(named: 'initialIndex'),
+                  initialPosition: any(named: 'initialPosition'),
+                ),
+              ).captured.single
+              as List<AudioSource>;
+      expect(
+        sources.cast<UriAudioSource>().map((s) => s.uri).toList(),
+        songs.map((s) => Uri.file(s.path)).toList(),
+      );
+    });
+
+    test('initialIndex hors bornes : borné à la file', () async {
+      final songs = buildSongs(3);
+      await h.service.loadQueue(songs, initialIndex: 99);
+      expect(h.service.currentIndex, 2);
+      verifySetAudioSources(h, initialIndex: 2);
+
+      await h.service.loadQueue(songs, initialIndex: -5);
+      expect(h.service.currentIndex, 0);
+    });
+
+    test('la file exposée est non modifiable et copiée', () async {
+      final songs = buildSongs(2);
+      await h.service.loadQueue(songs);
+      expect(
+        () => h.service.queue.value.add(buildSong()),
+        throwsUnsupportedError,
+      );
+      songs.add(buildSong(path: '/x.mp3'));
+      expect(h.service.queue.value, hasLength(2));
+    });
+
+    test('autoplay : pas de pause, play lancé sans être attendu (play ne rend '
+        "la main qu'à la pause)", () async {
+      when(() => h.player.play()).thenAnswer((_) => Completer<void>().future);
+
+      await h.service.loadQueue(buildSongs(2), autoplay: true);
+
+      verifyNever(() => h.player.pause());
+      verify(() => h.player.play()).called(1);
+    });
+
+    test('une erreur de play() en autoplay est absorbée', () async {
+      when(
+        () => h.player.play(),
+      ).thenAnswer((_) => Future<void>.error(playerException()));
+
+      await h.service.loadQueue(buildSongs(2), autoplay: true);
+      await pumpEventQueue();
+
+      verify(() => h.player.play()).called(1);
+    });
+
+    test(
+      'PlayerInterruptedException : ignorée, état et persistance inchangés',
+      () async {
+        final before = await loaded(2, index: 1);
+        await h.service.persistQueue();
+        stubSetAudioSourcesThrows(h, PlayerInterruptedException('remplacé'));
+
+        await h.service.loadQueue(buildSongs(4), autoplay: true);
+
+        expect(h.service.queue.value, before);
+        expect(h.service.currentIndex, 1);
+        await expectPersisted(before, index: 1);
+        verifyNever(() => h.player.play());
+      },
+    );
+
+    test(
+      'PlayerException : file/index/persistance alignés, relancée, pas de play',
+      () async {
+        final songs = buildSongs(3);
+        stubSetAudioSourcesThrows(h, playerException());
+
+        await expectLater(
+          h.service.loadQueue(
+            songs,
+            initialIndex: 2,
+            initialPosition: const Duration(seconds: 7),
+            autoplay: true,
+          ),
+          throwsA(isA<PlayerException>()),
+        );
+
+        expect(h.service.queue.value, songs);
+        expect(h.service.currentIndex, 2);
+        await expectPersisted(
+          songs,
+          index: 2,
+          position: const Duration(seconds: 7),
+        );
+        verifyNever(() => h.player.play());
+      },
+    );
+
+    test("autre exception : relancée sans modifier l'état", () async {
+      stubSetAudioSourcesThrows(h, platformException());
+      await expectLater(
+        h.service.loadQueue(buildSongs(2)),
+        throwsA(isA<Exception>()),
+      );
+      expect(h.service.queue.value, isEmpty);
+      expect(await PersistenceService.loadPlaylist(), isEmpty);
+    });
+
+    test('efface la boucle A-B', () async {
+      await loaded(2);
+      h.service.abLoop.setStart(const Duration(seconds: 1));
+      expect(h.service.abLoop.loop.value, isNotNull);
+
+      await h.service.loadQueue(buildSongs(2));
+
+      expect(h.service.abLoop.loop.value, isNull);
+    });
+
+    test('idempotent : un second appel identique donne le même état', () async {
+      final songs = buildSongs(3);
+      await h.service.loadQueue(songs, initialIndex: 1);
+      await h.service.loadQueue(songs, initialIndex: 1);
+
+      expect(h.service.queue.value, songs);
+      expect(h.service.currentIndex, 1);
+      await expectPersisted(songs, index: 1, position: Duration.zero);
+    });
+
+    test(
+      'la position persistée est remise à zéro sans initialPosition',
+      () async {
+        await PersistenceService.savePosition(const Duration(seconds: 99));
+        await h.service.loadQueue(buildSongs(2));
+        expect(await PersistenceService.loadPosition(), Duration.zero);
+      },
+    );
+  });
+
+  group('queueState', () {
+    test('notifie un changement de file et de isRestoring', () async {
+      var calls = 0;
+      h.service.queueState.addListener(() => calls++);
+
+      await h.service.loadQueue(buildSongs(2));
+      expect(calls, 1);
+
+      await h.service.restoreSession();
+      expect(calls, 3);
+    });
+  });
+
+  group('loadQueue en cours', () {
+    test(
+      "un index émis avant la fin n'est pas appliqué à l'ancienne file",
+      () async {
+        final old = await loaded(5);
+        h.service.stableIndexStream.listen((_) {});
+        final gate = Completer<Duration?>();
+        when(
+          () => h.player.setAudioSources(
+            any(),
+            initialIndex: any(named: 'initialIndex'),
+            initialPosition: any(named: 'initialPosition'),
+          ),
+        ).thenAnswer((_) => gate.future);
+        final next = buildSongs(2);
+
+        final future = h.service.loadQueue(next, initialIndex: 1);
+        await pumpEventQueue();
+        h.emitSequence(fakeSequence(2), 1);
+        h.emitSequence(fakeSequence(5), 3);
+        await pumpEventQueue();
+
+        expect(h.service.currentIndex, 0);
+        expect(h.service.currentSong, old[0]);
+
+        gate.complete(null);
+        await future;
+
+        expect(h.service.currentIndex, 1);
+        expect(h.service.currentSong, next[1]);
+      },
+    );
+
+    test('après la fin, les index émis sont de nouveau suivis', () async {
+      h.service.stableIndexStream.listen((_) {});
+      final songs = await loaded(4);
+
+      h.emitSequence(fakeSequence(4), 2);
+      await pumpEventQueue();
+
+      expect(h.service.currentIndex, 2);
+      expect(h.service.currentSong, songs[2]);
+    });
+
+    test("le drapeau retombe après l'échec d'un chargement", () async {
+      h.service.stableIndexStream.listen((_) {});
+      stubSetAudioSourcesThrows(h, StateError('x'));
+      await expectLater(
+        h.service.loadQueue(buildSongs(3)),
+        throwsA(isA<StateError>()),
+      );
+      when(
+        () => h.player.setAudioSources(
+          any(),
+          initialIndex: any(named: 'initialIndex'),
+          initialPosition: any(named: 'initialPosition'),
+        ),
+      ).thenAnswer((_) async => null);
+      final songs = await loaded(3);
+
+      h.emitSequence(fakeSequence(3), 2);
+      await pumpEventQueue();
+
+      expect(h.service.currentSong, songs[2]);
+    });
+  });
+
+  group('restoreSession', () {
+    Future<void> seedPrefs(
+      List<Song> songs, {
+      int index = 0,
+      String? path,
+      Duration position = Duration.zero,
+    }) async {
+      await PersistenceService.savePlaylist(paths(songs));
+      await PersistenceService.saveCurrentIndex(index);
+      if (path != null) await PersistenceService.saveCurrentPath(path);
+      await PersistenceService.savePosition(position);
+    }
+
+    PlayerHarness harnessWithLoader(
+      Future<List<Song>> Function(List<String>) loader,
+    ) {
+      final harness = PlayerHarness(loadSongs: loader);
+      addTearDown(harness.dispose);
+      return harness;
+    }
+
+    PlayerHarness harnessReturning(List<Song> songs) =>
+        harnessWithLoader((_) async => songs);
+
+    test('rien de sauvegardé : loadSongs jamais appelé', () async {
+      var called = false;
+      final harness = harnessWithLoader((_) async {
+        called = true;
+        return const [];
+      });
+
+      await harness.service.restoreSession();
+
+      expect(called, isFalse);
+      expect(harness.service.queue.value, isEmpty);
+      expect(harness.service.isRestoring.value, isFalse);
+    });
+
+    test(
+      'restaure via loadSongs injecté : index par chemin, position, sans play',
+      () async {
+        final songs = buildSongs(3);
+        await seedPrefs(
+          songs,
+          index: 0,
+          path: songs[2].path,
+          position: const Duration(seconds: 30),
+        );
+        List<String>? received;
+        final harness = harnessWithLoader((p) async {
+          received = p;
+          return songs;
+        });
+
+        await harness.service.restoreSession();
+
+        expect(received, paths(songs));
+        expect(harness.service.queue.value, songs);
+        expect(harness.service.currentIndex, 2);
+        verifySetAudioSources(
+          harness,
+          initialIndex: 2,
+          initialPosition: const Duration(seconds: 30),
+        ).called(1);
+        verifyNever(() => harness.player.play());
+        expect(harness.service.isRestoring.value, isFalse);
+      },
+    );
+
+    test('isRestoring vaut true pendant la restauration', () async {
+      final songs = buildSongs(2);
+      await seedPrefs(songs);
+      final gate = Completer<List<Song>>();
+      final harness = harnessWithLoader((_) => gate.future);
+
+      final future = harness.service.restoreSession();
+      expect(harness.service.isRestoring.value, isTrue);
+      gate.complete(songs);
+      await future;
+
+      expect(harness.service.isRestoring.value, isFalse);
+    });
+
+    test(
+      "fichier disparu avant le morceau courant : l'index suit le chemin",
+      () async {
+        final songs = buildSongs(4);
+        await seedPrefs(
+          songs,
+          index: 3,
+          path: songs[3].path,
+          position: const Duration(seconds: 10),
+        );
+        final harness = harnessReturning([songs[1], songs[2], songs[3]]);
+
+        await harness.service.restoreSession();
+
+        expect(harness.service.currentIndex, 2);
+        expect(harness.service.currentSong, songs[3]);
+        verifySetAudioSources(
+          harness,
+          initialIndex: 2,
+          initialPosition: const Duration(seconds: 10),
+        ).called(1);
+      },
+    );
+
+    test(
+      'morceau courant disparu : index sauvegardé borné, position remise à 0',
+      () async {
+        final songs = buildSongs(3);
+        await seedPrefs(
+          songs,
+          index: 2,
+          path: songs[2].path,
+          position: const Duration(seconds: 55),
+        );
+        final harness = harnessReturning([songs[0], songs[1]]);
+
+        await harness.service.restoreSession();
+
+        expect(harness.service.currentIndex, 1);
+        verifySetAudioSources(
+          harness,
+          initialIndex: 1,
+          initialPosition: Duration.zero,
+        ).called(1);
+      },
+    );
+
+    test(
+      'aucun fichier lisible : persistance effacée, player intact',
+      () async {
+        await seedPrefs(buildSongs(2));
+        final harness = harnessReturning(const []);
+
+        await harness.service.restoreSession();
+
+        expect(await PersistenceService.loadPlaylist(), isEmpty);
+        expect(harness.service.queue.value, isEmpty);
+        verifyNever(
+          () => harness.player.setAudioSources(
+            any(),
+            initialIndex: any(named: 'initialIndex'),
+            initialPosition: any(named: 'initialPosition'),
+          ),
+        );
+        expect(harness.service.isRestoring.value, isFalse);
+      },
+    );
+
+    group('PlayerException au chargement', () {
+      late List<Song> songs;
+      late PlayerHarness harness;
+
+      setUp(() async {
+        songs = buildSongs(2);
+        await seedPrefs(songs, index: 1, path: songs[1].path);
+        harness = harnessReturning(songs);
+        stubSetAudioSourcesThrows(harness, playerException());
+      });
+
+      test('file vidée, clearAudioSources, persistance effacée', () async {
+        await harness.service.restoreSession();
+
+        expect(harness.service.queue.value, isEmpty);
+        expect(harness.service.currentIndex, 0);
+        expect(harness.service.currentSong, isNull);
+        verify(() => harness.player.clearAudioSources()).called(1);
+        verifyNever(() => harness.player.stop());
+        expect(await PersistenceService.loadPlaylist(), isEmpty);
+        expect(await PersistenceService.loadCurrentIndex(), 0);
+        expect(await PersistenceService.loadCurrentPath(), isNull);
+        expect(harness.service.isRestoring.value, isFalse);
+      });
+
+      test('repli sur stop si clearAudioSources échoue', () async {
+        when(
+          () => harness.player.clearAudioSources(),
+        ).thenAnswer((_) => Future<void>.error(StateError('x')));
+
+        await harness.service.restoreSession();
+
+        verify(() => harness.player.stop()).called(1);
+        expect(harness.service.queue.value, isEmpty);
+        expect(await PersistenceService.loadPlaylist(), isEmpty);
+      });
+    });
+
+    test(
+      'PlayerInterruptedException : file vide, persistance conservée',
+      () async {
+        final songs = buildSongs(2);
+        await seedPrefs(songs);
+        final harness = harnessReturning(songs);
+        stubSetAudioSourcesThrows(harness, PlayerInterruptedException('x'));
+
+        await harness.service.restoreSession();
+
+        expect(harness.service.queue.value, isEmpty);
+        expect(await PersistenceService.loadPlaylist(), paths(songs));
+        expect(harness.service.isRestoring.value, isFalse);
+      },
+    );
+
+    test(
+      'erreur de loadSongs : absorbée, isRestoring repasse à false',
+      () async {
+        await seedPrefs(buildSongs(2));
+        final harness = harnessWithLoader(
+          (_) => Future<List<Song>>.error(StateError('disque')),
+        );
+
+        await harness.service.restoreSession();
+
+        expect(harness.service.isRestoring.value, isFalse);
+        expect(harness.service.queue.value, isEmpty);
+      },
+    );
+
+    test('idempotent : restaurer deux fois donne le même état', () async {
+      final songs = buildSongs(3);
+      await seedPrefs(songs, index: 1, path: songs[1].path);
+      final harness = harnessReturning(songs);
+
+      await harness.service.restoreSession();
+      await harness.service.restoreSession();
+
+      expect(harness.service.queue.value, songs);
+      expect(harness.service.currentIndex, 1);
+      expect(await PersistenceService.loadPlaylist(), paths(songs));
+      expect(await PersistenceService.loadCurrentIndex(), 1);
+    });
+
+    test(
+      "après restauration, un changement d'index de lecture est persisté",
+      () async {
+        final songs = buildSongs(3);
+        await seedPrefs(songs, index: 0, path: songs[0].path);
+        final harness = harnessReturning(songs);
+        await harness.service.restoreSession();
+        await pumpEventQueue();
+
+        final seq = fakeSequence(3);
+        harness.emitSequence(seq, 0);
+        harness.emitSequence(seq, 2);
+        await pumpEventQueue();
+
+        expect(harness.service.currentIndex, 2);
+        expect(await PersistenceService.loadCurrentIndex(), 2);
+        expect(await PersistenceService.loadCurrentPath(), songs[2].path);
+      },
+    );
+  });
+
+  group('removeAt', () {
+    test('index hors bornes : aucun effet', () async {
+      final songs = await loaded(2);
+      await h.service.removeAt(-1);
+      await h.service.removeAt(2);
+      expect(h.service.queue.value, songs);
+      verifyNever(() => h.player.removeAudioSourceAt(any()));
+    });
+
+    test('avant la piste courante : index décrémenté, même morceau', () async {
+      final songs = await loaded(4, index: 2);
+      await h.service.removeAt(0);
+
+      expect(h.service.queue.value, [songs[1], songs[2], songs[3]]);
+      expect(h.service.currentIndex, 1);
+      expect(h.service.currentSong, songs[2]);
+      verify(() => h.player.removeAudioSourceAt(0)).called(1);
+      expect(await PersistenceService.loadPlaylist(), [
+        songs[1].path,
+        songs[2].path,
+        songs[3].path,
+      ]);
+      expect(await PersistenceService.loadCurrentIndex(), 1);
+      expect(await PersistenceService.loadCurrentPath(), songs[2].path);
+    });
+
+    test(
+      'avant la piste courante : la position persistée est conservée',
+      () async {
+        await loaded(4, index: 2);
+        await PersistenceService.savePosition(const Duration(seconds: 20));
+        await h.service.removeAt(0);
+        expect(
+          await PersistenceService.loadPosition(),
+          const Duration(seconds: 20),
+        );
+      },
+    );
+
+    test('après la piste courante : index inchangé', () async {
+      final songs = await loaded(4, index: 1);
+      await h.service.removeAt(3);
+
+      expect(h.service.queue.value, [songs[0], songs[1], songs[2]]);
+      expect(h.service.currentIndex, 1);
+      expect(await PersistenceService.loadCurrentPath(), songs[1].path);
+    });
+
+    test(
+      'la piste courante : le suivant devient courant, position remise à 0',
+      () async {
+        final songs = await loaded(3, index: 1);
+        await PersistenceService.savePosition(const Duration(seconds: 20));
+        await h.service.removeAt(1);
+
+        expect(h.service.queue.value, [songs[0], songs[2]]);
+        expect(h.service.currentIndex, 1);
+        expect(h.service.currentSong, songs[2]);
+        expect(await PersistenceService.loadCurrentPath(), songs[2].path);
+        expect(await PersistenceService.loadPosition(), Duration.zero);
+      },
+    );
+
+    test('la dernière piste de la file courante : index borné', () async {
+      final songs = await loaded(3, index: 2);
+      await h.service.removeAt(2);
+
+      expect(h.service.currentIndex, 1);
+      expect(h.service.currentSong, songs[1]);
+      expect(await PersistenceService.loadCurrentIndex(), 1);
+    });
+
+    test(
+      'dernière piste restante : file vide, stop, persistance effacée',
+      () async {
+        await loaded(1);
+        await h.service.removeAt(0);
+
+        expect(h.service.queue.value, isEmpty);
+        expect(h.service.currentIndex, 0);
+        expect(h.service.currentSong, isNull);
+        verifyInOrder([
+          () => h.player.removeAudioSourceAt(0),
+          () => h.player.stop(),
+        ]);
+        expect(await PersistenceService.loadPlaylist(), isEmpty);
+        expect(await PersistenceService.loadCurrentPath(), isNull);
+        expect(await PersistenceService.loadCurrentIndex(), 0);
+      },
+    );
+
+    test(
+      "la file locale est à jour avant l'await du player (Dismissible)",
+      () async {
+        final songs = await loaded(3);
+        final gate = Completer<void>();
+        when(
+          () => h.player.removeAudioSourceAt(any()),
+        ).thenAnswer((_) => gate.future);
+
+        final future = h.service.removeAt(1);
+        expect(h.service.queue.value, [songs[0], songs[2]]);
+        gate.complete();
+        await future;
+      },
+    );
+
+    test(
+      'removeAudioSourceAt qui lève : pas de rollback, persisté, silencieux',
+      () async {
+        final songs = await loaded(3, index: 2);
+        when(
+          () => h.player.removeAudioSourceAt(any()),
+        ).thenAnswer((_) => Future<void>.error(platformException()));
+
+        await h.service.removeAt(0);
+
+        expect(h.service.queue.value, [songs[1], songs[2]]);
+        expect(h.service.currentIndex, 1);
+        expect(await PersistenceService.loadPlaylist(), [
+          songs[1].path,
+          songs[2].path,
+        ]);
+        expect(await PersistenceService.loadCurrentIndex(), 1);
+      },
+    );
+
+    test(
+      'removeAudioSourceAt qui lève sur la dernière piste : stop et purge',
+      () async {
+        await loaded(1);
+        when(
+          () => h.player.removeAudioSourceAt(any()),
+        ).thenAnswer((_) => Future<void>.error(StateError('x')));
+
+        await h.service.removeAt(0);
+
+        expect(h.service.queue.value, isEmpty);
+        verify(() => h.player.stop()).called(1);
+        expect(await PersistenceService.loadPlaylist(), isEmpty);
+      },
+    );
+
+    test('un seul appel player par suppression (pas de N+1)', () async {
+      await loaded(10, index: 5);
+      await h.service.removeAt(2);
+      verify(() => h.player.removeAudioSourceAt(any())).called(1);
+      verifyNever(() => h.player.setAudioSources(any()));
+    });
+
+    test('supprimer la piste courante efface la boucle A-B', () async {
+      await loaded(3, index: 1);
+      h.service.abLoop.setStart(Duration.zero);
+      await h.service.removeAt(1);
+      expect(h.service.abLoop.loop.value, isNull);
+    });
+
+    test('supprimer une autre piste conserve la boucle A-B', () async {
+      await loaded(3, index: 1);
+      h.service.abLoop.setStart(Duration.zero);
+      await h.service.removeAt(0);
+      expect(h.service.abLoop.loop.value, isNotNull);
+    });
+  });
+
+  group('insertAt', () {
+    final extra = buildSong(path: '/musique/extra.mp3', title: 'Extra');
+
+    test('avant la piste courante : index incrémenté, true', () async {
+      final songs = await loaded(3, index: 1);
+
+      expect(await h.service.insertAt(0, extra), isTrue);
+
+      expect(h.service.queue.value, [extra, songs[0], songs[1], songs[2]]);
+      expect(h.service.currentIndex, 2);
+      expect(h.service.currentSong, songs[1]);
+      verify(() => h.player.insertAudioSource(0, any())).called(1);
+      expect(await PersistenceService.loadCurrentIndex(), 2);
+      expect(await PersistenceService.loadCurrentPath(), songs[1].path);
+      expect((await PersistenceService.loadPlaylist()).first, extra.path);
+    });
+
+    test('à la position de la piste courante : index incrémenté', () async {
+      final songs = await loaded(3, index: 1);
+      await h.service.insertAt(1, extra);
+      expect(h.service.currentIndex, 2);
+      expect(h.service.currentSong, songs[1]);
+    });
+
+    test('après la piste courante : index inchangé', () async {
+      final songs = await loaded(3, index: 1);
+      await h.service.insertAt(2, extra);
+      expect(h.service.currentIndex, 1);
+      expect(h.service.queue.value, [songs[0], songs[1], extra, songs[2]]);
+    });
+
+    test('position hors bornes : bornée à la file', () async {
+      final songs = await loaded(2);
+      await h.service.insertAt(99, extra);
+      verify(() => h.player.insertAudioSource(2, any())).called(1);
+      expect(h.service.queue.value.last, extra);
+
+      await h.service.insertAt(-4, extra);
+      verify(() => h.player.insertAudioSource(0, any())).called(1);
+      expect(h.service.queue.value.first, extra);
+      expect(h.service.queue.value, hasLength(songs.length + 2));
+    });
+
+    test(
+      'file vide : setAudioSources, morceau courant, position à 0, persisté',
+      () async {
+        await PersistenceService.savePosition(const Duration(seconds: 9));
+
+        expect(await h.service.insertAt(0, extra), isTrue);
+
+        expect(h.service.queue.value, [extra]);
+        expect(h.service.currentIndex, 0);
+        verify(() => h.player.setAudioSources(any())).called(1);
+        verifyNever(() => h.player.insertAudioSource(any(), any()));
+        await expectPersisted([extra], index: 0, position: Duration.zero);
+      },
+    );
+
+    group('échec côté player', () {
+      final failures = <String, Object>{
+        'PlatformException': platformException(),
+        'Object quelconque': StateError('x'),
+      };
+
+      for (final entry in failures.entries) {
+        test('${entry.key} : rollback, false, persistance inchangée', () async {
+          final songs = await loaded(3, index: 1);
+          await h.service.persistQueue();
+          final before = h.service.queue.value;
+          when(
+            () => h.player.insertAudioSource(any(), any()),
+          ).thenAnswer((_) => Future<void>.error(entry.value));
+
+          expect(await h.service.insertAt(0, extra), isFalse);
+
+          expect(h.service.queue.value, same(before));
+          expect(h.service.currentIndex, 1);
+          expect(h.service.currentSong, songs[1]);
+          verify(() => h.player.removeAudioSourceAt(0)).called(1);
+          expect(await PersistenceService.loadPlaylist(), paths(songs));
+          expect(await PersistenceService.loadCurrentIndex(), 1);
+        });
+      }
+
+      test(
+        'rollback : currentSong cohérent dans un listener de la file',
+        () async {
+          final songs = await loaded(3, index: 1);
+          when(
+            () => h.player.insertAudioSource(any(), any()),
+          ).thenAnswer((_) => Future<void>.error(StateError('x')));
+          final seen = <Song?>[];
+          h.service.queue.addListener(() => seen.add(h.service.currentSong));
+
+          expect(await h.service.insertAt(0, extra), isFalse);
+
+          expect(seen, [songs[1], songs[1]]);
+        },
+      );
+
+      test('le rollback du player qui échoue reste silencieux', () async {
+        await loaded(2);
+        when(
+          () => h.player.insertAudioSource(any(), any()),
+        ).thenAnswer((_) => Future<void>.error(StateError('x')));
+        when(
+          () => h.player.removeAudioSourceAt(any()),
+        ).thenAnswer((_) => Future<void>.error(StateError('y')));
+
+        expect(await h.service.insertAt(1, extra), isFalse);
+        expect(h.service.queue.value, hasLength(2));
+      });
+
+      test('file vide + exception : file vide, false', () async {
+        when(
+          () => h.player.setAudioSources(any()),
+        ).thenAnswer((_) => Future<Duration?>.error(StateError('x')));
+
+        expect(await h.service.insertAt(0, extra), isFalse);
+
+        expect(h.service.queue.value, isEmpty);
+        expect(h.service.currentSong, isNull);
+        expect(await PersistenceService.loadPlaylist(), isEmpty);
+      });
+
+      test(
+        'file vide + PlayerInterruptedException : pas de rollback player, false',
+        () async {
+          when(() => h.player.setAudioSources(any())).thenAnswer(
+            (_) =>
+                Future<Duration?>.error(PlayerInterruptedException('remplacé')),
+          );
+
+          expect(await h.service.insertAt(0, extra), isFalse);
+
+          verifyNever(() => h.player.removeAudioSourceAt(any()));
+          expect(h.service.queue.value, isEmpty);
+          expect(h.service.currentSong, isNull);
+        },
+      );
+
+      test(
+        'file vide + interruption par un loadQueue : état concurrent conservé',
+        () async {
+          final concurrent = buildSongs(2);
+          when(() => h.player.setAudioSources(any())).thenAnswer((_) async {
+            await h.service.loadQueue(concurrent, initialIndex: 1);
+            throw PlayerInterruptedException('remplacé');
+          });
+
+          expect(await h.service.insertAt(0, extra), isFalse);
+
+          verifyNever(() => h.player.removeAudioSourceAt(any()));
+          expect(h.service.queue.value, concurrent);
+          expect(h.service.currentIndex, 1);
+        },
+      );
+
+      test(
+        'file vide + PlayerException (source déjà portée) : morceau conservé, true',
+        () async {
+          when(
+            () => h.player.setAudioSources(any()),
+          ).thenAnswer((_) => Future<Duration?>.error(playerException()));
+
+          expect(await h.service.insertAt(0, extra), isTrue);
+
+          expect(h.service.queue.value, [extra]);
+          verifyNever(() => h.player.removeAudioSourceAt(any()));
+          await expectPersisted([extra], index: 0);
+        },
+      );
+    });
+  });
+
+  group('actions de lecture', () {
+    test('seek : délègue au player', () async {
+      await h.service.seek(const Duration(seconds: 42));
+      verify(() => h.player.seek(const Duration(seconds: 42))).called(1);
+    });
+
+    test('toggleShuffle : active puis mélange', () async {
+      await h.service.toggleShuffle();
+      verifyInOrder([
+        () => h.player.setShuffleModeEnabled(true),
+        () => h.player.shuffle(),
+      ]);
+    });
+
+    test('toggleShuffle : désactive sans mélanger', () async {
+      when(() => h.player.shuffleModeEnabled).thenReturn(true);
+      await h.service.toggleShuffle();
+      verify(() => h.player.setShuffleModeEnabled(false)).called(1);
+      verifyNever(() => h.player.shuffle());
+    });
+
+    test('cycleLoopMode : off -> all -> one -> off', () async {
+      const cycle = {
+        LoopMode.off: LoopMode.all,
+        LoopMode.all: LoopMode.one,
+        LoopMode.one: LoopMode.off,
+      };
+      for (final entry in cycle.entries) {
+        when(() => h.player.loopMode).thenReturn(entry.key);
+        await h.service.cycleLoopMode();
+        verify(() => h.player.setLoopMode(entry.value)).called(1);
+      }
+    });
+
+    test('setSpeed : délègue au player', () async {
+      await h.service.setSpeed(1.5);
+      verify(() => h.player.setSpeed(1.5)).called(1);
+    });
+  });
+
+  group('persistQueue', () {
+    test('persiste playlist, index et chemin courant', () async {
+      final songs = buildSongs(3);
+      await h.service.loadQueue(songs, initialIndex: 2);
+      await PersistenceService.clear();
+
+      await h.service.persistQueue();
+
+      await expectPersisted(songs, index: 2);
+    });
+
+    test('file vide : playlist vide, pas de chemin courant', () async {
+      await h.service.persistQueue();
+      expect(await PersistenceService.loadPlaylist(), isEmpty);
+      expect(await PersistenceService.loadCurrentPath(), isNull);
+    });
+  });
+
+  group('togglePlayPause', () {
+    test('en lecture : pause', () async {
+      when(() => h.player.playing).thenReturn(true);
+      await h.service.togglePlayPause();
+      verify(() => h.player.pause()).called(1);
+      verifyNever(() => h.player.play());
+    });
+
+    test('en pause : play', () async {
+      await h.service.togglePlayPause();
+      verify(() => h.player.play()).called(1);
+      verifyNever(() => h.player.pause());
+    });
+
+    test('terminé : retour au début de la séquence puis play', () async {
+      when(
+        () => h.player.processingState,
+      ).thenReturn(ProcessingState.completed);
+      when(() => h.player.effectiveIndices).thenReturn(const [3, 1, 2]);
+
+      await h.service.togglePlayPause();
+
+      verifyInOrder([
+        () => h.player.seek(Duration.zero, index: 3),
+        () => h.player.play(),
+      ]);
+    });
+
+    test('play qui échoue : erreur absorbée', () async {
+      when(
+        () => h.player.play(),
+      ).thenAnswer((_) => Future<void>.error(playerException()));
+      await h.service.togglePlayPause();
+      await pumpEventQueue();
+    });
+  });
+
+  group('seekToNext', () {
+    test('sans suivant : aucun effet', () async {
+      when(() => h.player.hasNext).thenReturn(false);
+      await h.service.seekToNext();
+      verifyNever(() => h.player.seekToNext());
+      verifyNever(() => h.player.play());
+    });
+
+    test('avec suivant : seekToNext puis play', () async {
+      await h.service.seekToNext();
+      verifyInOrder([() => h.player.seekToNext(), () => h.player.play()]);
+    });
+  });
+
+  group('seekToPrevious', () {
+    test('position > 3 s : retour au début, sans play', () async {
+      when(() => h.player.position).thenReturn(const Duration(seconds: 5));
+      await h.service.seekToPrevious();
+      verify(() => h.player.seek(Duration.zero)).called(1);
+      verifyNever(() => h.player.seekToPrevious());
+      verifyNever(() => h.player.play());
+    });
+
+    test('pas de précédent : retour au début, sans play', () async {
+      when(() => h.player.hasPrevious).thenReturn(false);
+      when(() => h.player.position).thenReturn(const Duration(seconds: 1));
+      await h.service.seekToPrevious();
+      verify(() => h.player.seek(Duration.zero)).called(1);
+      verifyNever(() => h.player.seekToPrevious());
+      verifyNever(() => h.player.play());
+    });
+
+    test('exactement 3 s avec précédent : piste précédente + play', () async {
+      when(() => h.player.position).thenReturn(const Duration(seconds: 3));
+      await h.service.seekToPrevious();
+      verify(() => h.player.seekToPrevious()).called(1);
+      verify(() => h.player.play()).called(1);
+      verifyNever(() => h.player.seek(any()));
+    });
+
+    test('début de piste avec précédent : piste précédente + play', () async {
+      await h.service.seekToPrevious();
+      verify(() => h.player.seekToPrevious()).called(1);
+      verify(() => h.player.play()).called(1);
+    });
+  });
+
+  group('seekToIndex', () {
+    test('index hors file : ignoré', () async {
+      await loaded(3);
+      await h.service.seekToIndex(-1);
+      await h.service.seekToIndex(3);
+      verifyNever(() => h.player.seek(any(), index: any(named: 'index')));
+      verifyNever(() => h.player.play());
+      verifyNever(() => h.player.pause());
+    });
+
+    test('file vide : ignoré', () async {
+      await h.service.seekToIndex(0);
+      verifyNever(() => h.player.seek(any(), index: any(named: 'index')));
+    });
+
+    test('autre index : seek au début de cet index puis play', () async {
+      await loaded(3, index: 0);
+      await h.service.seekToIndex(2);
+      verifyInOrder([
+        () => h.player.seek(Duration.zero, index: 2),
+        () => h.player.play(),
+      ]);
+    });
+
+    test('index courant terminé : relance cet index', () async {
+      await loaded(3, index: 1);
+      when(
+        () => h.player.processingState,
+      ).thenReturn(ProcessingState.completed);
+
+      await h.service.seekToIndex(1);
+
+      verifyInOrder([
+        () => h.player.seek(Duration.zero, index: 1),
+        () => h.player.play(),
+      ]);
+    });
+
+    test('index courant en lecture : pause', () async {
+      await loaded(3, index: 1);
+      when(() => h.player.playing).thenReturn(true);
+      await h.service.seekToIndex(1);
+      verify(() => h.player.pause()).called(1);
+      verifyNever(() => h.player.seek(any(), index: any(named: 'index')));
+    });
+
+    test('index courant en pause : play', () async {
+      await loaded(3, index: 1);
+      await h.service.seekToIndex(1);
+      verify(() => h.player.play()).called(1);
+      verifyNever(() => h.player.seek(any(), index: any(named: 'index')));
+    });
+  });
+
+  group('stableIndexStream', () {
+    Future<void> listenStable(void Function(int?) onIndex) async {
+      h.service.stableIndexStream.listen(onIndex);
+      await pumpEventQueue();
+    }
+
+    test('rejoue le dernier index à un abonné tardif', () async {
+      await loaded(3);
+      final first = <int?>[];
+      await listenStable(first.add);
+
+      h.emitSequence(fakeSequence(3), 1);
+      await pumpEventQueue();
+
+      final lateSubscriber = <int?>[];
+      await listenStable(lateSubscriber.add);
+      await pumpEventQueue();
+
+      expect(first, [1]);
+      expect(lateSubscriber, [1]);
+    });
+
+    test('flux partagé : un seul abonnement à sequenceStateStream', () async {
+      await loaded(2);
+      final a = <int?>[];
+      final b = <int?>[];
+      await listenStable(a.add);
+      await listenStable(b.add);
+
+      final seq = fakeSequence(2);
+      h.emitSequence(seq, 0);
+      h.emitSequence(seq, 1);
+      await pumpEventQueue();
+
+      expect(a, [0, 1]);
+      expect(b, [0, 1]);
+      verify(() => h.player.sequenceStateStream).called(1);
+    });
+
+    test('met à jour currentIndex', () async {
+      final songs = await loaded(3);
+      await listenStable((_) {});
+
+      final seq = fakeSequence(3);
+      h.emitSequence(seq, 0);
+      h.emitSequence(seq, 2);
+      await pumpEventQueue();
+
+      expect(h.service.currentIndex, 2);
+      expect(h.service.currentSong, songs[2]);
+    });
+
+    test('index hors file : propagé mais currentIndex inchangé', () async {
+      await loaded(2, index: 1);
+      final received = <int?>[];
+      await listenStable(received.add);
+
+      h.emitSequence(fakeSequence(5), 4);
+      await pumpEventQueue();
+
+      expect(received, [4]);
+      expect(h.service.currentIndex, 1);
+    });
+
+    test('ignore les valeurs identiques consécutives', () async {
+      await loaded(2);
+      final received = <int?>[];
+      await listenStable(received.add);
+
+      final seq = fakeSequence(2);
+      h.emitSequence(seq, 1);
+      h.emitSequence(seq, 1);
+      h.emitSequence(seq, 0);
+      await pumpEventQueue();
+
+      expect(received, [1, 0]);
+    });
+
+    test('ignore la séquence transitoire émise par un removeAt, garde la '
+        'valeur corrigée', () async {
+      final songs = await loaded(3, index: 1);
+      final received = <int?>[];
+      await listenStable(received.add);
+
+      h.emitSequence(fakeSequence(3), 1);
+      await h.service.removeAt(0);
+      final after = fakeSequence(2);
+      h.emitSequence(after, 1);
+      h.emitSequence(after, 0);
+      await pumpEventQueue();
+
+      expect(received, [1, 0]);
+      expect(h.service.currentIndex, 0);
+      expect(h.service.currentSong, songs[1]);
+    });
+
+    test('séquence vide : émet null sans changer currentIndex', () async {
+      await loaded(2, index: 1);
+      final received = <int?>[];
+      await listenStable(received.add);
+
+      h.emitSequence(const [], null);
+      await pumpEventQueue();
+
+      expect(received, [null]);
+      expect(h.service.currentIndex, 1);
+    });
+  });
+}

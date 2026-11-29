@@ -1,3 +1,5 @@
+import 'package:audio_player/utils/formatters.dart';
+
 class ImportResult {
   final int loaded;
   final int skipped;
@@ -8,10 +10,8 @@ class ImportResult {
     if (loaded == 0 && skipped == 0) {
       return 'Aucun fichier audio dans ce dossier';
     }
-    final ignored = skipped == 0
-        ? ''
-        : ', $skipped ignoré${skipped > 1 ? 's' : ''}';
+    final ignored = skipped == 0 ? '' : ', ${pluralize(skipped, 'ignoré')}';
     if (loaded == 0) return 'Aucun morceau lisible$ignored';
-    return '$loaded morceau${loaded > 1 ? 'x' : ''} chargé${loaded > 1 ? 's' : ''}$ignored';
+    return '${pluralize(loaded, 'morceau', 'morceaux')} ${pluralWord(loaded, 'chargé')}$ignored';
   }
 }
