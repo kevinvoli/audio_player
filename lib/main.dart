@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:audio_player/services/equalizer_service.dart';
 import 'package:audio_player/services/player_service.dart';
 import 'package:audio_player/services/theme_controller.dart';
+import 'package:audio_player/theme/app_theme.dart';
 import 'package:audio_player/widget/nav_bar_widget.dart';
 import 'package:flutter/material.dart';
 import 'package:just_audio_background/just_audio_background.dart';
@@ -48,17 +49,8 @@ class MyApp extends StatelessWidget {
           debugShowCheckedModeBanner: false,
           title: 'v-lecteur',
           themeMode: themeMode,
-          theme: ThemeData(
-            colorScheme: ColorScheme.fromSeed(seedColor: Colors.teal),
-            useMaterial3: true,
-          ),
-          darkTheme: ThemeData(
-            colorScheme: ColorScheme.fromSeed(
-              seedColor: Colors.teal,
-              brightness: Brightness.dark,
-            ),
-            useMaterial3: true,
-          ),
+          theme: AppTheme.light(),
+          darkTheme: AppTheme.dark(),
           home: const NavBarWidget(),
         );
       },

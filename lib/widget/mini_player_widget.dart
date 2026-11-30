@@ -26,11 +26,11 @@ class MiniPlayerWidget extends StatelessWidget {
             height: 70,
             decoration: BoxDecoration(
               color: scheme.surfaceContainerHighest,
-              boxShadow: const [
+              boxShadow: [
                 BoxShadow(
-                  color: Colors.black26,
+                  color: scheme.shadow.withValues(alpha: 0.26),
                   blurRadius: 8,
-                  offset: Offset(0, -2),
+                  offset: const Offset(0, -2),
                 ),
               ],
             ),
@@ -84,10 +84,8 @@ class MiniPlayerWidget extends StatelessWidget {
                                     maxLines: 1,
                                     overflow: TextOverflow.ellipsis,
                                     style: TextStyle(
-                                      fontSize: 11,
-                                      color: scheme.onSurface.withValues(
-                                        alpha: 0.6,
-                                      ),
+                                      fontSize: 12,
+                                      color: scheme.onSurfaceVariant,
                                     ),
                                   ),
                                 ],

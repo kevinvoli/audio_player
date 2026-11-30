@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:audio_player/model/ab_loop.dart';
 import 'package:audio_player/services/player_service.dart';
+import 'package:audio_player/theme/app_theme.dart';
 import 'package:audio_player/utils/formatters.dart';
 import 'package:audio_player/utils/playback_logic.dart';
 
@@ -40,6 +41,8 @@ class _PositionSliderState extends State<_PositionSlider> {
   Widget build(BuildContext context) {
     final player = widget.audioService.player;
     final abLoop = widget.audioService.abLoop;
+    final scheme = Theme.of(context).colorScheme;
+    final loopColors = PlayerColors.of(context);
 
     return StreamBuilder<Duration>(
       stream: player.positionStream,
@@ -73,6 +76,7 @@ class _PositionSliderState extends State<_PositionSlider> {
                   final end = loop?.end;
 
                   return Stack(
+                    clipBehavior: Clip.none,
                     alignment: Alignment.centerLeft,
                     children: [
                       SliderTheme(
@@ -86,8 +90,10 @@ class _PositionSliderState extends State<_PositionSlider> {
                           trackHeight: 4,
                         ),
                         child: Slider(
-                          activeColor: Colors.purpleAccent,
-                          inactiveColor: Colors.white24,
+                          activeColor: scheme.primary,
+                          inactiveColor: scheme.onSurface.withValues(
+                            alpha: 0.3,
+                          ),
                           value: displayed.clamp(0.0, bounds.max),
                           max: bounds.max,
                           onChanged: canSeek
@@ -99,9 +105,13 @@ class _PositionSliderState extends State<_PositionSlider> {
 
                       // --- INDICATEURS DE LOOP A / B ---
                       if (canSeek && loop != null)
-                        _marker(markerLeft(loop.start), Colors.greenAccent),
+                        _marker(
+                          markerLeft(loop.start),
+                          loopColors.loopStart,
+                          'A',
+                        ),
                       if (canSeek && end != null)
-                        _marker(markerLeft(end), Colors.redAccent),
+                        _marker(markerLeft(end), loopColors.loopEnd, 'B'),
                     ],
                   );
                 },
@@ -114,11 +124,11 @@ class _PositionSliderState extends State<_PositionSlider> {
               children: [
                 Text(
                   formatDuration(Duration(milliseconds: displayed.round())),
-                  style: const TextStyle(color: Colors.white70),
+                  style: TextStyle(color: scheme.onSurfaceVariant),
                 ),
                 Text(
                   formatDuration(duration ?? Duration.zero),
-                  style: const TextStyle(color: Colors.white70),
+                  style: TextStyle(color: scheme.onSurfaceVariant),
                 ),
               ],
             ),
@@ -128,9 +138,27 @@ class _PositionSliderState extends State<_PositionSlider> {
     );
   }
 
-  Widget _marker(double left, Color color) => Positioned(
+  Widget _marker(double left, Color color, String label) => Positioned(
     left: left,
-    child: Container(width: _markerWidth, height: 18, color: color),
+    child: Stack(
+      clipBehavior: Clip.none,
+      alignment: Alignment.center,
+      children: [
+        Container(width: _markerWidth, height: 18, color: color),
+        Positioned(
+          top: -16,
+          child: Text(
+            label,
+            style: TextStyle(
+              fontSize: 12,
+              height: 1,
+              fontWeight: FontWeight.bold,
+              color: Theme.of(context).colorScheme.onSurface,
+            ),
+          ),
+        ),
+      ],
+    ),
   );
 
   Future<void> _seekTo(double milliseconds) async {
@@ -151,25 +179,29 @@ class _LoopButtons extends StatelessWidget {
   Widget build(BuildContext context) {
     final abLoop = audioService.abLoop;
     final player = audioService.player;
+    final loopColors = PlayerColors.of(context);
     return Row(
       mainAxisAlignment: MainAxisAlignment.center,
       children: [
         IconButton(
           onPressed: () => abLoop.setStart(player.position),
-          icon: const Icon(
+          icon: Icon(
             Icons.playlist_add_check_circle,
-            color: Colors.greenAccent,
+            color: loopColors.loopStart,
           ),
         ),
         const SizedBox(width: 10),
         IconButton(
           onPressed: () => abLoop.setEnd(player.position),
-          icon: const Icon(Icons.playlist_add_circle, color: Colors.redAccent),
+          icon: Icon(Icons.playlist_add_circle, color: loopColors.loopEnd),
         ),
         const SizedBox(width: 10),
         IconButton(
           onPressed: abLoop.clear,
-          icon: const Icon(Icons.restart_alt, color: Colors.grey),
+          icon: Icon(
+            Icons.restart_alt,
+            color: Theme.of(context).colorScheme.onSurfaceVariant,
+          ),
         ),
       ],
     );

@@ -138,7 +138,11 @@ class _EqualizerPageState extends State<EqualizerPage> {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(Icons.equalizer, size: 72, color: Colors.grey.shade400),
+            Icon(
+              Icons.equalizer,
+              size: 72,
+              color: Theme.of(context).colorScheme.onSurfaceVariant,
+            ),
             const SizedBox(height: 16),
             Text(
               _error!,
@@ -205,11 +209,12 @@ class _EqualizerPageState extends State<EqualizerPage> {
 
   Widget _buildBandRow(EqualizerBand band) {
     final levelDb = band.levelDb;
+    final scheme = Theme.of(context).colorScheme;
     final color = levelDb > 0
-        ? Theme.of(context).colorScheme.primary
+        ? scheme.primary
         : levelDb < 0
-        ? Colors.orange
-        : Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.6);
+        ? scheme.tertiary
+        : scheme.onSurfaceVariant;
 
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 6),

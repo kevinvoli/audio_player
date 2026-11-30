@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'package:audio_player/services/player_service.dart';
 import 'package:audio_player/services/sleep_timer_controller.dart';
+import 'package:audio_player/theme/app_theme.dart';
 import 'package:audio_player/utils/formatters.dart';
 import 'package:flutter/material.dart';
 
@@ -72,10 +73,15 @@ class _SleepTimerWidgetState extends State<SleepTimerWidget> {
               ),
               if (_controller.deadline.value != null)
                 ListTile(
-                  leading: const Icon(Icons.cancel_outlined, color: Colors.red),
-                  title: const Text(
+                  leading: Icon(
+                    Icons.cancel_outlined,
+                    color: Theme.of(context).colorScheme.error,
+                  ),
+                  title: Text(
                     "Annuler la minuterie",
-                    style: TextStyle(color: Colors.red),
+                    style: TextStyle(
+                      color: Theme.of(context).colorScheme.error,
+                    ),
                   ),
                   onTap: () {
                     Navigator.pop(context);
@@ -96,7 +102,9 @@ class _SleepTimerWidgetState extends State<SleepTimerWidget> {
       builder: (context, deadline, _) {
         final remaining = deadline?.difference(DateTime.now());
         final active = remaining != null;
-        final color = active ? Colors.amberAccent : Colors.white54;
+        final color = active
+            ? PlayerColors.of(context).timerActive
+            : Theme.of(context).colorScheme.onSurfaceVariant;
         return TextButton.icon(
           onPressed: _showSheet,
           icon: Icon(Icons.bedtime, size: 18, color: color),

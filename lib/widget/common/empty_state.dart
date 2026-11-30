@@ -16,14 +16,15 @@ class EmptyState extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final color = Theme.of(context).colorScheme.onSurface;
+    final scheme = Theme.of(context).colorScheme;
+    final color = scheme.onSurface;
     return Center(
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 24),
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            Icon(icon, size: 80, color: color.withValues(alpha: 0.3)),
+            Icon(icon, size: 80, color: scheme.onSurfaceVariant),
             const SizedBox(height: 20),
             Text(
               title,
@@ -39,10 +40,7 @@ class EmptyState extends StatelessWidget {
               Text(
                 subtitle!,
                 textAlign: TextAlign.center,
-                style: TextStyle(
-                  fontSize: 14,
-                  color: color.withValues(alpha: 0.6),
-                ),
+                style: TextStyle(fontSize: 14, color: scheme.onSurfaceVariant),
               ),
             ],
             if (action != null) ...[const SizedBox(height: 30), action!],

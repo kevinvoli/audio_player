@@ -54,7 +54,9 @@ class LibraryAppBar extends StatelessWidget implements PreferredSizeWidget {
           IconButton(
             icon: Icon(
               favoritesOnly ? Icons.favorite : Icons.favorite_border,
-              color: favoritesOnly ? Colors.red : null,
+              color: favoritesOnly
+                  ? Theme.of(context).colorScheme.primary
+                  : null,
             ),
             tooltip: favoritesOnly ? "Tous les morceaux" : "Favoris uniquement",
             onPressed: onToggleFavorites,

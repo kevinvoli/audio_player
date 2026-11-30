@@ -67,7 +67,10 @@ class _PlaylistsPageState extends State<PlaylistsPage> {
           ),
           TextButton(
             onPressed: () => Navigator.pop(context, true),
-            child: const Text("Supprimer", style: TextStyle(color: Colors.red)),
+            child: Text(
+              "Supprimer",
+              style: TextStyle(color: Theme.of(context).colorScheme.error),
+            ),
           ),
         ],
       ),
@@ -161,9 +164,12 @@ class _PlaylistsPageState extends State<PlaylistsPage> {
             },
             itemBuilder: (_) => [
               const PopupMenuItem(value: 'rename', child: Text("Renommer")),
-              const PopupMenuItem(
+              PopupMenuItem(
                 value: 'delete',
-                child: Text("Supprimer", style: TextStyle(color: Colors.red)),
+                child: Text(
+                  "Supprimer",
+                  style: TextStyle(color: Theme.of(context).colorScheme.error),
+                ),
               ),
             ],
           ),

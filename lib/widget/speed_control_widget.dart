@@ -67,14 +67,12 @@ class SpeedControlWidget extends StatelessWidget {
       builder: (context, snapshot) {
         final speed = snapshot.data ?? 1.0;
         final label = speed == 1.0 ? "1x" : _speedLabel(speed);
+        final color = Theme.of(context).colorScheme.onSurfaceVariant;
 
         return TextButton.icon(
           onPressed: () => _showSpeedSheet(context, speed),
-          icon: const Icon(Icons.speed, size: 18, color: Colors.white70),
-          label: Text(
-            label,
-            style: const TextStyle(color: Colors.white70, fontSize: 13),
-          ),
+          icon: Icon(Icons.speed, size: 18, color: color),
+          label: Text(label, style: TextStyle(color: color, fontSize: 13)),
           style: TextButton.styleFrom(
             padding: const EdgeInsets.symmetric(horizontal: 8),
           ),

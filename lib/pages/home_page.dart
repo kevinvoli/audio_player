@@ -2,9 +2,11 @@ import 'dart:async';
 import 'package:audio_player/model/song.dart';
 import 'package:audio_player/pages/equalizer_page.dart';
 import 'package:audio_player/services/player_service.dart';
+import 'package:audio_player/theme/artwork_contrast.dart';
 import 'package:audio_player/widget/common/artwork_thumbnail.dart';
 import 'package:audio_player/widget/common/empty_state.dart';
 import 'package:audio_player/widget/player_controls.dart';
+import 'package:audio_player/widget/player/artwork_scrim.dart';
 import 'package:audio_player/widget/player/dominant_color_background.dart';
 import 'package:audio_player/widget/player/dominant_color_controller.dart';
 import 'package:audio_player/widget/player/lyrics_view.dart';
@@ -71,58 +73,70 @@ class HomePageState extends State<HomePage>
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: Colors.black,
-      appBar: AppBar(
-        backgroundColor: Colors.transparent,
-        elevation: 0,
-        title: const Text("Lecture en cours"),
-        centerTitle: true,
-        actions: [
-          IconButton(
-            icon: const Icon(Icons.equalizer, color: Colors.white70),
-            tooltip: "Égaliseur",
-            onPressed: () => Navigator.push(
-              context,
-              MaterialPageRoute(builder: (_) => const EqualizerPage()),
+    final scheme = Theme.of(context).colorScheme;
+    return ValueListenableBuilder<Color?>(
+      valueListenable: _dominantColor,
+      builder: (context, dominant, _) => Scaffold(
+        extendBodyBehindAppBar: true,
+        backgroundColor: scheme.surface,
+        appBar: AppBar(
+          backgroundColor: artworkScrimColor(scheme),
+          foregroundColor: artworkTextColor(scheme, dominant),
+          elevation: 0,
+          title: const Text("Lecture en cours"),
+          centerTitle: true,
+          actions: [
+            IconButton(
+              icon: const Icon(Icons.equalizer),
+              tooltip: "Égaliseur",
+              onPressed: () => Navigator.push(
+                context,
+                MaterialPageRoute(builder: (_) => const EqualizerPage()),
+              ),
+            ),
+          ],
+        ),
+        body: DominantColorBackground(
+          controller: _dominantColor,
+          child: ArtworkForeground(
+            dominantColor: dominant,
+            child: SafeArea(
+              bottom: false,
+              child: ListenableBuilder(
+                listenable: audioService.queueState,
+                builder: (context, _) {
+                  if (audioService.isRestoring.value) {
+                    return const Center(child: CircularProgressIndicator());
+                  }
+                  final song = _song;
+                  return song == null ? _buildEmptyState() : _buildPlayer(song);
+                },
+              ),
             ),
           ),
-        ],
-      ),
-      body: DominantColorBackground(
-        controller: _dominantColor,
-        child: ListenableBuilder(
-          listenable: audioService.queueState,
-          builder: (context, _) {
-            if (audioService.isRestoring.value) {
-              return const Center(child: CircularProgressIndicator());
-            }
-            final song = _song;
-            return song == null ? _buildEmptyState() : _buildPlayer(song);
-          },
         ),
       ),
     );
   }
 
   Widget _buildEmptyState() {
-    final theme = Theme.of(context);
-    return Theme(
-      data: theme.copyWith(
-        colorScheme: theme.colorScheme.copyWith(onSurface: Colors.white),
-      ),
-      child: EmptyState(
-        icon: Icons.music_off,
-        title: "Aucune musique chargée",
-        subtitle: "Allez dans la Playlist pour charger un dossier",
-        action: ElevatedButton.icon(
-          onPressed: widget.onGoToPlaylist,
-          icon: const Icon(Icons.queue_music),
-          label: const Text("Aller à la Playlist"),
-          style: ElevatedButton.styleFrom(
-            backgroundColor: Colors.purpleAccent,
-            foregroundColor: Colors.white,
-            padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
+    final scheme = Theme.of(context).colorScheme;
+    return Padding(
+      padding: const EdgeInsets.all(16),
+      child: ArtworkScrim(
+        child: EmptyState(
+          icon: Icons.music_off,
+          title: "Aucune musique chargée",
+          subtitle: "Allez dans la Playlist pour charger un dossier",
+          action: ElevatedButton.icon(
+            onPressed: widget.onGoToPlaylist,
+            icon: const Icon(Icons.queue_music),
+            label: const Text("Aller à la Playlist"),
+            style: ElevatedButton.styleFrom(
+              backgroundColor: scheme.primary,
+              foregroundColor: scheme.onPrimary,
+              padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
+            ),
           ),
         ),
       ),
@@ -167,19 +181,30 @@ class HomePageState extends State<HomePage>
               child: _buildArtwork(song),
             ),
           ),
-          const SizedBox(height: 6),
-          if (hasLyrics) LyricsHint(showingLyrics: _showLyrics),
-          const SizedBox(height: 16),
-          TrackInfo(song: song),
-          const SizedBox(height: 20),
-          ProgressBar(),
-          const SizedBox(height: 16),
-          const PlayerControls(),
-          const SizedBox(height: 8),
-          const ShuffleRepeatWidget(),
-          const Row(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [SpeedControlWidget(), SleepTimerWidget()],
+          const SizedBox(height: 12),
+          ArtworkScrim(
+            child: Padding(
+              padding: const EdgeInsets.all(16),
+              child: Column(
+                children: [
+                  if (hasLyrics) ...[
+                    LyricsHint(showingLyrics: _showLyrics),
+                    const SizedBox(height: 12),
+                  ],
+                  TrackInfo(song: song),
+                  const SizedBox(height: 20),
+                  ProgressBar(),
+                  const SizedBox(height: 16),
+                  const PlayerControls(),
+                  const SizedBox(height: 8),
+                  const ShuffleRepeatWidget(),
+                  const Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [SpeedControlWidget(), SleepTimerWidget()],
+                  ),
+                ],
+              ),
+            ),
           ),
           const SizedBox(height: 12),
         ],

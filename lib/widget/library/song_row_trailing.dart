@@ -17,7 +17,8 @@ class SongRowTrailing extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final primary = Theme.of(context).colorScheme.primary;
+    final scheme = Theme.of(context).colorScheme;
+    final primary = scheme.primary;
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
@@ -28,7 +29,7 @@ class SongRowTrailing extends StatelessWidget {
           icon: Icon(
             isFavorite ? Icons.favorite : Icons.favorite_border,
             size: 20,
-            color: isFavorite ? Colors.red : Colors.grey,
+            color: isFavorite ? primary : scheme.onSurfaceVariant,
           ),
           onPressed: onToggleFavorite,
         ),

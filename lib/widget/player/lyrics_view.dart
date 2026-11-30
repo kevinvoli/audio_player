@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:audio_player/theme/artwork_contrast.dart';
 import 'package:audio_player/utils/lrc_parser.dart';
 import 'package:flutter/material.dart';
 
@@ -25,20 +26,21 @@ class LyricsHint extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final color = Theme.of(context).colorScheme.onSurfaceVariant;
     return Row(
       mainAxisAlignment: MainAxisAlignment.center,
       children: [
         Icon(
           showingLyrics ? Icons.image : Icons.lyrics_outlined,
           size: 14,
-          color: Colors.white38,
+          color: color,
         ),
         const SizedBox(width: 4),
         Text(
           showingLyrics
               ? "Taper pour voir la pochette"
               : "Taper pour voir les paroles",
-          style: const TextStyle(fontSize: 11, color: Colors.white38),
+          style: TextStyle(fontSize: 12, color: color),
         ),
       ],
     );
@@ -101,13 +103,14 @@ class _LyricsViewState extends State<LyricsView> {
   @override
   Widget build(BuildContext context) {
     final lyrics = widget.lyrics;
+    final scheme = Theme.of(context).colorScheme;
     return SizedBox(
       width: _viewHeight,
       height: _viewHeight,
       child: ClipRRect(
         borderRadius: BorderRadius.circular(12),
         child: ColoredBox(
-          color: Colors.black38,
+          color: artworkScrimColor(scheme),
           child: ListView.builder(
             controller: _scroll,
             itemCount: lyrics.length,
@@ -123,7 +126,9 @@ class _LyricsViewState extends State<LyricsView> {
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(
-                    color: isCurrent ? Colors.white : Colors.white38,
+                    color: isCurrent
+                        ? scheme.onSurface
+                        : scheme.onSurfaceVariant,
                     fontWeight: isCurrent ? FontWeight.bold : FontWeight.normal,
                     fontSize: isCurrent ? 15 : 13,
                   ),

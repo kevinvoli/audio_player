@@ -36,8 +36,8 @@ void main() {
 
   setUp(() => loads = {});
 
-  test('valeur initiale : fallback', () {
-    expect(build().value, DominantColorController.fallback);
+  test('valeur initiale : null', () {
+    expect(build().value, isNull);
   });
 
   test('couleur extraite appliquée', () async {
@@ -50,37 +50,37 @@ void main() {
     expect(controller.value, red);
   });
 
-  test('sans pochette ou octets trop courts : fallback', () async {
+  test('sans pochette ou octets trop courts : aucune couleur', () async {
     final controller = build()..value = red;
 
     final noArtwork = controller.updateFor(songA);
     loads[songA.path]!.complete(null);
     await noArtwork;
-    expect(controller.value, DominantColorController.fallback);
+    expect(controller.value, isNull);
 
     controller.value = red;
     final tooShort = controller.updateFor(songB);
     loads[songB.path]!.complete(Uint8List.fromList([1, 2]));
     await tooShort;
-    expect(controller.value, DominantColorController.fallback);
+    expect(controller.value, isNull);
   });
 
-  test('extraction sans résultat : fallback', () async {
+  test('extraction sans résultat : aucune couleur', () async {
     final controller = build(extract: (_) async => null)..value = red;
 
     final update = controller.updateFor(songA);
     loads[songA.path]!.complete(bytesA);
     await update;
 
-    expect(controller.value, DominantColorController.fallback);
+    expect(controller.value, isNull);
   });
 
-  test('morceau null : fallback', () async {
+  test('morceau null : aucune couleur', () async {
     final controller = build()..value = red;
 
     await controller.updateFor(null);
 
-    expect(controller.value, DominantColorController.fallback);
+    expect(controller.value, isNull);
   });
 
   test('jeton obsolète : le résultat lent de A est ignoré après B', () async {
@@ -108,7 +108,7 @@ void main() {
     loads[songA.path]!.complete(bytesA);
     await updateA;
 
-    expect(controller.value, DominantColorController.fallback);
+    expect(controller.value, isNull);
   });
 
   test(
@@ -137,7 +137,7 @@ void main() {
     await expectLater(update, completes);
   });
 
-  test('délai de 2 s dépassé : fallback, résultat tardif ignoré', () {
+  test('délai de 2 s dépassé : aucune couleur, résultat tardif ignoré', () {
     fakeAsync((async) {
       final slow = Completer<Uint8List?>();
       final controller = DominantColorController(
@@ -150,7 +150,7 @@ void main() {
       expect(controller.value, blue);
 
       async.elapse(const Duration(milliseconds: 2));
-      expect(controller.value, DominantColorController.fallback);
+      expect(controller.value, isNull);
 
       controller.value = blue;
       slow.complete(bytesA);
@@ -198,7 +198,7 @@ void main() {
     });
   });
 
-  test('chargement en erreur : fallback', () async {
+  test('chargement en erreur : aucune couleur', () async {
     final controller = DominantColorController(
       loadBytes: (_) async => throw StateError('boom'),
       extract: extractByTag,
@@ -206,6 +206,6 @@ void main() {
 
     await controller.updateFor(songA);
 
-    expect(controller.value, DominantColorController.fallback);
+    expect(controller.value, isNull);
   });
 }

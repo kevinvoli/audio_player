@@ -9,12 +9,11 @@ import 'package:flutter/material.dart';
 typedef ArtworkBytesLoader = Future<Uint8List?> Function(String path);
 typedef DominantColorExtractor = Future<Color?> Function(Uint8List bytes);
 
-/// Couleur dominante de la jaquette du morceau courant.
+/// Couleur dominante de la jaquette du morceau courant ; `null` si aucune.
 ///
 /// Chaque demande reçoit un numéro de génération : le résultat d'une demande
 /// qui n'est plus la dernière est ignoré, même pour un chemin identique.
-class DominantColorController extends ValueNotifier<Color> {
-  static const Color fallback = Colors.deepPurple;
+class DominantColorController extends ValueNotifier<Color?> {
   static const Duration defaultTimeout = Duration(seconds: 2);
 
   final ArtworkBytesLoader _loadBytes;
@@ -28,7 +27,7 @@ class DominantColorController extends ValueNotifier<Color> {
   }) : _loadBytes = loadBytes,
        _extract = extract,
        _timeout = timeout,
-       super(fallback);
+       super(null);
 
   int _generation = 0;
   bool _disposed = false;
@@ -38,10 +37,10 @@ class DominantColorController extends ValueNotifier<Color> {
     final path = song?.path;
     final color = path == null ? null : await _resolve(path);
     if (_disposed || generation != _generation) return;
-    value = color ?? fallback;
+    value = color;
   }
 
-  // Au-delà du délai, le fallback s'applique : garder la couleur du morceau
+  // Au-delà du délai, la couleur est retirée : garder la couleur du morceau
   // précédent afficherait celle d'une autre pochette. Le résultat tardif est
   // alors ignoré.
   Future<Color?> _resolve(String path) async {

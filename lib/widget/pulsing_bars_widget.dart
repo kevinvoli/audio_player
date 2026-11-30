@@ -1,13 +1,9 @@
 import 'package:flutter/material.dart';
 
 class PulsingBarsWidget extends StatefulWidget {
-  final Color color;
+  final Color? color;
   final double size;
-  const PulsingBarsWidget({
-    super.key,
-    this.color = Colors.purpleAccent,
-    this.size = 24,
-  });
+  const PulsingBarsWidget({super.key, this.color, this.size = 24});
 
   @override
   State<PulsingBarsWidget> createState() => _PulsingBarsWidgetState();
@@ -50,6 +46,7 @@ class _PulsingBarsWidgetState extends State<PulsingBarsWidget>
 
   @override
   Widget build(BuildContext context) {
+    final color = widget.color ?? Theme.of(context).colorScheme.primary;
     return SizedBox(
       width: widget.size,
       height: widget.size,
@@ -63,7 +60,7 @@ class _PulsingBarsWidgetState extends State<PulsingBarsWidget>
               width: widget.size * 0.18,
               height: _animations[i].value,
               decoration: BoxDecoration(
-                color: widget.color,
+                color: color,
                 borderRadius: BorderRadius.circular(2),
               ),
             ),

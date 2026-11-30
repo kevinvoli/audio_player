@@ -43,7 +43,7 @@ Un thème teal cohérent, en clair comme en sombre, sans aucune couleur codée e
 |---|---|
 | `purpleAccent` (accent du lecteur, slider, aléatoire et répétition actifs, barres pulsantes) | `colorScheme.primary` |
 | `amberAccent` (minuterie active) | `colorScheme.secondary` |
-| `greenAccent` et rouge des marqueurs A-B | `colorScheme.tertiary` (A) et `colorScheme.tertiaryContainer` (B), avec en plus les libellés « A » et « B » |
+| `greenAccent` et rouge des marqueurs A-B | `colorScheme.tertiary` (A) et `colorScheme.onTertiaryContainer` (B ; `tertiaryContainer` donnait un contraste de 1:1 en thème clair), avec en plus les libellés « A » et « B » |
 | `Colors.red` (fond de suppression, cœur de favori) | `colorScheme.error` / `onError`, `colorScheme.primary` pour le cœur |
 | `white*` et `black` sur le dégradé | `onArtworkColor(bg)` (étape 3) |
 | `grey.shade400` et `grey.shade600` | `colorScheme.onSurfaceVariant` / `outline` |

@@ -22,14 +22,15 @@ class SwipeToDelete extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
     return Dismissible(
       key: ValueKey(itemKey),
       direction: DismissDirection.endToStart,
       background: Container(
         alignment: Alignment.centerRight,
         padding: const EdgeInsets.only(right: 20),
-        color: Colors.red.shade400,
-        child: const Icon(Icons.delete, color: Colors.white),
+        color: scheme.error,
+        child: Icon(Icons.delete, color: scheme.onError),
       ),
       resizeDuration: resizeDuration,
       onDismissed: (_) => onDismissed(),

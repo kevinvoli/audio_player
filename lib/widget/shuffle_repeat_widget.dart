@@ -9,6 +9,7 @@ class ShuffleRepeatWidget extends StatelessWidget {
   Widget build(BuildContext context) {
     final audioService = PlayerService();
     final player = audioService.player;
+    final scheme = Theme.of(context).colorScheme;
 
     return Row(
       mainAxisAlignment: MainAxisAlignment.center,
@@ -22,7 +23,9 @@ class ShuffleRepeatWidget extends StatelessWidget {
               onPressed: audioService.toggleShuffle,
               icon: Icon(
                 Icons.shuffle,
-                color: shuffleEnabled ? Colors.purpleAccent : Colors.white38,
+                color: shuffleEnabled
+                    ? scheme.primary
+                    : scheme.onSurfaceVariant,
                 size: 28,
               ),
               tooltip: shuffleEnabled
@@ -43,17 +46,13 @@ class ShuffleRepeatWidget extends StatelessWidget {
             final (icon, color, tooltip) = switch (loopMode) {
               LoopMode.off => (
                 Icons.repeat,
-                Colors.white38,
+                scheme.onSurfaceVariant,
                 'Répétition désactivée',
               ),
-              LoopMode.all => (
-                Icons.repeat,
-                Colors.purpleAccent,
-                'Répéter tout',
-              ),
+              LoopMode.all => (Icons.repeat, scheme.primary, 'Répéter tout'),
               LoopMode.one => (
                 Icons.repeat_one,
-                Colors.purpleAccent,
+                scheme.primary,
                 'Répéter le morceau',
               ),
             };

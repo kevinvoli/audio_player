@@ -8,24 +8,22 @@ class TrackInfo extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
     return Column(
       children: [
         Text(
           song.displayTitle,
           textAlign: TextAlign.center,
-          style: const TextStyle(
+          style: TextStyle(
             fontSize: 22,
             fontWeight: FontWeight.bold,
-            color: Colors.white,
+            color: scheme.onSurface,
           ),
         ),
         const SizedBox(height: 4),
         Text(
           song.artist ?? 'Artiste inconnu',
-          style: TextStyle(
-            fontSize: 15,
-            color: Colors.white.withValues(alpha: 0.7),
-          ),
+          style: TextStyle(fontSize: 15, color: scheme.onSurfaceVariant),
         ),
       ],
     );
