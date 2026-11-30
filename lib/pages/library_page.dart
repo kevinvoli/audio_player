@@ -15,14 +15,14 @@ import 'package:audio_player/widget/library/library_song_list.dart';
 import 'package:flutter/material.dart';
 import 'package:just_audio/just_audio.dart';
 
-class PlayListPage extends StatefulWidget {
-  const PlayListPage({super.key});
+class LibraryPage extends StatefulWidget {
+  const LibraryPage({super.key});
 
   @override
-  State<StatefulWidget> createState() => PlayListPageState();
+  State<StatefulWidget> createState() => LibraryPageState();
 }
 
-class PlayListPageState extends State<PlayListPage> {
+class LibraryPageState extends State<LibraryPage> {
   final audioService = PlayerService();
   final _searchController = TextEditingController();
   final _queueIndex = QueueIndexCache();

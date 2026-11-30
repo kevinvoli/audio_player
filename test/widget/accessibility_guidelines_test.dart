@@ -1,4 +1,4 @@
-import 'package:audio_player/pages/play_list_page.dart';
+import 'package:audio_player/pages/library_page.dart';
 import 'package:audio_player/pages/player_screen.dart';
 import 'package:audio_player/theme/app_theme.dart';
 import 'package:audio_player/widget/mini_player_widget.dart';
@@ -45,12 +45,12 @@ void main() {
         handle.dispose();
       });
 
-      testWidgets('PlayListPage avec morceaux', (tester) async {
+      testWidgets('LibraryPage avec morceaux', (tester) async {
         final handle = tester.ensureSemantics();
 
         await h.load(tester, buildSongs(5), index: 1);
 
-        await pumpApp(tester, const PlayListPage(), theme: theme);
+        await pumpApp(tester, const LibraryPage(), theme: theme);
         await settleArtwork(tester);
 
         await expectGuidelines(tester);

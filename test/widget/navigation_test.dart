@@ -2,7 +2,7 @@ import 'dart:async';
 
 import 'package:audio_player/database/database_helper.dart';
 import 'package:audio_player/model/song.dart';
-import 'package:audio_player/pages/play_list_page.dart';
+import 'package:audio_player/pages/library_page.dart';
 import 'package:audio_player/pages/player_screen.dart';
 import 'package:audio_player/pages/playlists_page.dart';
 import 'package:audio_player/services/favorites_service.dart';
@@ -120,7 +120,7 @@ void main() {
     );
     expect(find.text('Thème'), findsNothing);
     expect(find.text('Lecture'), findsNothing);
-    expect(find.byType(PlayListPage), findsOneWidget);
+    expect(find.byType(LibraryPage), findsOneWidget);
     expect(find.byType(PlaylistsPage), findsNothing);
   });
 
@@ -499,7 +499,7 @@ void main() {
       await tester.pump();
 
       expect(selectedTab(tester), 0);
-      expect(find.byType(PlayListPage), findsOneWidget);
+      expect(find.byType(LibraryPage), findsOneWidget);
       expect(systemExits, 0);
 
       await tester.binding.handlePopRoute();

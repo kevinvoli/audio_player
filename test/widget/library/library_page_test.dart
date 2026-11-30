@@ -1,6 +1,6 @@
 import 'package:audio_player/database/database_helper.dart';
 import 'package:audio_player/model/song.dart';
-import 'package:audio_player/pages/play_list_page.dart';
+import 'package:audio_player/pages/library_page.dart';
 import 'package:audio_player/services/favorites_service.dart';
 import 'package:audio_player/services/theme_controller.dart';
 import 'package:flutter/material.dart';
@@ -58,7 +58,7 @@ void main() {
     if (songs != null) await h.load(tester, songs, index: index);
     await pumpApp(
       tester,
-      TickerMode(enabled: tickerEnabled, child: const PlayListPage()),
+      TickerMode(enabled: tickerEnabled, child: const LibraryPage()),
       textScale: textScale,
     );
     await settleArtwork(tester);
@@ -248,7 +248,7 @@ void main() {
       await openSearch(tester);
       await pumpApp(
         tester,
-        const TickerMode(enabled: false, child: PlayListPage()),
+        const TickerMode(enabled: false, child: LibraryPage()),
       );
       await tester.pump();
       expect(find.byType(TextField), findsOneWidget);
@@ -266,11 +266,11 @@ void main() {
       await openSearch(tester);
       await pumpApp(
         tester,
-        const TickerMode(enabled: false, child: PlayListPage()),
+        const TickerMode(enabled: false, child: LibraryPage()),
       );
       await pumpApp(
         tester,
-        const TickerMode(enabled: true, child: PlayListPage()),
+        const TickerMode(enabled: true, child: LibraryPage()),
       );
       await tester.pump();
 

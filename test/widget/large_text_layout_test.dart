@@ -1,5 +1,5 @@
 import 'package:audio_player/pages/equalizer_page.dart';
-import 'package:audio_player/pages/play_list_page.dart';
+import 'package:audio_player/pages/library_page.dart';
 import 'package:audio_player/pages/player_screen.dart';
 import 'package:audio_player/services/equalizer_service.dart';
 import 'package:audio_player/widget/mini_player_widget.dart';
@@ -40,7 +40,7 @@ void main() {
   });
 
   testWidgets('Bibliothèque vide : aucun débordement', (tester) async {
-    await pumpLarge(tester, const PlayListPage());
+    await pumpLarge(tester, const LibraryPage());
 
     expect(find.text('Aucun dossier chargé'), findsOneWidget);
     expect(tester.takeException(), isNull);
@@ -48,7 +48,7 @@ void main() {
 
   testWidgets('Bibliothèque avec morceaux : aucun débordement', (tester) async {
     await h.load(tester, buildSongs(5), index: 1);
-    await pumpLarge(tester, const PlayListPage());
+    await pumpLarge(tester, const LibraryPage());
 
     expect(find.text('Titre 1'), findsOneWidget);
     expect(tester.takeException(), isNull);

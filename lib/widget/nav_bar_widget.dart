@@ -1,4 +1,4 @@
-import 'package:audio_player/pages/play_list_page.dart';
+import 'package:audio_player/pages/library_page.dart';
 import 'package:audio_player/pages/playlists_page.dart';
 import 'package:audio_player/services/player_service.dart';
 import 'package:audio_player/widget/mini_player_widget.dart';
@@ -19,7 +19,7 @@ class NavBarWidgetState extends State<NavBarWidget> {
   int currentPageIndex = _libraryIndex;
   bool _playerOpen = false;
 
-  late final List<Widget> _pages = const [PlayListPage(), PlaylistsPage()];
+  late final List<Widget> _pages = const [LibraryPage(), PlaylistsPage()];
 
   void _openPlayer() {
     if (_playerOpen) return;
