@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:io';
 import 'package:audio_player/model/song.dart';
 import 'package:audio_player/services/ab_loop_controller.dart';
 import 'package:audio_player/services/artwork_cache.dart';
@@ -100,9 +99,6 @@ class PlayerService {
   int? _lastSavedIndex;
   String? _lastSavedPath;
 
-  int? get androidSessionId =>
-      Platform.isAndroid ? player.androidAudioSessionId : null;
-
   int get currentIndex => _currentIndex;
 
   Song? get currentSong {
@@ -188,15 +184,22 @@ class PlayerService {
     final enable = !player.shuffleModeEnabled;
     await player.setShuffleModeEnabled(enable);
     if (enable) await player.shuffle();
+    await _saveSession(player.position);
   }
 
-  Future<void> cycleLoopMode() => player.setLoopMode(switch (player.loopMode) {
-    LoopMode.off => LoopMode.all,
-    LoopMode.all => LoopMode.one,
-    LoopMode.one => LoopMode.off,
-  });
+  Future<void> cycleLoopMode() async {
+    await player.setLoopMode(switch (player.loopMode) {
+      LoopMode.off => LoopMode.all,
+      LoopMode.all => LoopMode.one,
+      LoopMode.one => LoopMode.off,
+    });
+    await _saveSession(player.position);
+  }
 
-  Future<void> setSpeed(double speed) => player.setSpeed(speed);
+  Future<void> setSpeed(double speed) async {
+    await player.setSpeed(speed);
+    await _saveSession(player.position);
+  }
 
   // `play()` ne se termine qu'à la pause : on ne l'attend jamais.
   void _play() {
@@ -228,13 +231,32 @@ class PlayerService {
     Duration initialPosition = Duration.zero,
     bool autoplay = false,
   }) async {
-    if (songs.isEmpty) return;
+    await _loadQueue(
+      songs,
+      initialIndex: initialIndex,
+      initialPosition: initialPosition,
+      autoplay: autoplay,
+      persist: true,
+    );
+  }
+
+  // [persist] à false : l'appelant sauvegarde lui-même, une fois ses réglages
+  // appliqués (voir _restoreQueue). Renvoie `false` si la file n'a pas été
+  // installée (appel dépassé ou interrompu par un autre loadQueue).
+  Future<bool> _loadQueue(
+    List<Song> songs, {
+    required int initialIndex,
+    required Duration initialPosition,
+    required bool autoplay,
+    required bool persist,
+  }) async {
+    if (songs.isEmpty) return false;
     final newQueue = List<Song>.unmodifiable(songs);
     final index = initialIndex.clamp(0, newQueue.length - 1);
     final generation = ++_loadGeneration;
     if (!autoplay) await player.pause();
     final sources = await _toSources(newQueue, generation);
-    if (sources == null) return;
+    if (sources == null) return false;
     PlayerException? failure;
     StackTrace? failureTrace;
     _pendingLoads++;
@@ -246,7 +268,7 @@ class PlayerService {
       );
       _installQueue(newQueue, index);
     } on PlayerInterruptedException {
-      return;
+      return false;
     } on PlayerException catch (e, trace) {
       _installQueue(newQueue, index);
       failure = e;
@@ -254,10 +276,10 @@ class PlayerService {
     } finally {
       _pendingLoads--;
     }
-    await persistQueue();
-    await PersistenceService.savePosition(initialPosition);
+    if (persist) await _saveSession(initialPosition);
     if (failure != null) Error.throwWithStackTrace(failure, failureTrace!);
     if (autoplay) _play();
+    return true;
   }
 
   /// Sources dans l'ordre de [songs], résolues par lots de
@@ -314,8 +336,7 @@ class PlayerService {
       await _clearPersisted();
       return;
     }
-    await persistQueue();
-    if (wasCurrent) await PersistenceService.savePosition(Duration.zero);
+    await _saveSession(wasCurrent ? Duration.zero : player.position);
   }
 
   Future<bool> insertAt(int index, Song song) async {
@@ -363,20 +384,29 @@ class PlayerService {
         return false;
       }
     }
-    if (wasEmpty) await PersistenceService.savePosition(Duration.zero);
-    await persistQueue();
+    await _saveSession(wasEmpty ? Duration.zero : player.position);
     return true;
   }
 
-  Future<void> persistQueue() async {
-    await PersistenceService.savePlaylist(
-      _queue.value.map((s) => s.path).toList(),
-    );
-    await PersistenceService.saveCurrentIndex(_currentIndex);
-    final song = currentSong;
-    if (song != null) await PersistenceService.saveCurrentPath(song.path);
+  /// Écrit l'instantané de la session depuis l'état réel ; une file vide n'est
+  /// jamais sauvegardée (voir [_clearPersisted]).
+  Future<void> _saveSession(Duration position) {
+    final songs = _queue.value;
+    if (songs.isEmpty) return Future<void>.value();
+    final path = currentSong?.path;
     _lastSavedIndex = _currentIndex;
-    _lastSavedPath = song?.path;
+    _lastSavedPath = path;
+    return PersistenceService.saveSession(
+      SessionSnapshot(
+        paths: songs.map((s) => s.path).toList(),
+        currentPath: path,
+        currentIndex: _currentIndex,
+        positionMs: position.inMilliseconds,
+        shuffle: player.shuffleModeEnabled,
+        loopMode: player.loopMode.name,
+        speed: player.speed,
+      ),
+    );
   }
 
   // ------------------------
@@ -404,33 +434,49 @@ class PlayerService {
   }
 
   Future<void> _restoreQueue() async {
-    final paths = await PersistenceService.loadPlaylist();
-    if (paths.isEmpty) return;
+    final session = await PersistenceService.loadSession();
+    if (session == null || session.paths.isEmpty) return;
 
-    final songs = await _loadSongs(paths);
+    final songs = await _loadSongs(session.paths);
     if (songs.isEmpty) {
       await _clearPersisted();
       return;
     }
 
     final restoredPaths = songs.map((s) => s.path).toList();
-    final savedPath = await PersistenceService.loadCurrentPath();
+    final savedPath = session.currentPath;
     final index = resolveRestoreIndex(
       restoredPaths: restoredPaths,
       savedPath: savedPath,
-      savedIndex: await PersistenceService.loadCurrentIndex(),
+      savedIndex: session.currentIndex,
     );
     final savedPathLost =
         savedPath != null && !restoredPaths.contains(savedPath);
     final position = savedPathLost
         ? Duration.zero
-        : await PersistenceService.loadPosition();
+        : Duration(milliseconds: session.positionMs);
 
+    final bool installed;
     try {
-      await loadQueue(songs, initialIndex: index, initialPosition: position);
+      installed = await _loadQueue(
+        songs,
+        initialIndex: index,
+        initialPosition: position,
+        autoplay: false,
+        persist: false,
+      );
     } on PlayerException {
       await _discardQueue();
+      return;
     }
+    if (!installed) return;
+    // Après setAudioSources : les modes s'appliquent à la file déjà chargée.
+    await player.setShuffleModeEnabled(session.shuffle);
+    await player.setLoopMode(
+      LoopMode.values.asNameMap()[session.loopMode] ?? LoopMode.off,
+    );
+    await player.setSpeed(session.speed);
+    await _saveSession(position);
   }
 
   Future<void> _discardQueue() async {
@@ -462,9 +508,7 @@ class PlayerService {
       if (index == _lastSavedIndex && path == _lastSavedPath) return;
       _lastSavedIndex = index;
       _lastSavedPath = path;
-      PersistenceService.saveCurrentIndex(index);
-      PersistenceService.saveCurrentPath(path);
-      PersistenceService.savePosition(player.position);
+      unawaited(_saveSession(player.position));
     });
 
     if (!_autoSave) return;
@@ -474,8 +518,5 @@ class PlayerService {
     AppLifecycleListener(onPause: _savePosition, onDetach: _savePosition);
   }
 
-  void _savePosition() {
-    if (_queue.value.isEmpty) return;
-    PersistenceService.savePosition(player.position);
-  }
+  void _savePosition() => unawaited(_saveSession(player.position));
 }

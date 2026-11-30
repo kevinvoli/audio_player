@@ -7,6 +7,9 @@ import 'package:audio_player/services/song_loader.dart';
 class PlaylistService {
   static Future<List<Playlist>> getAll() => PlaylistDao.getAllPlaylists();
 
+  static Future<List<PlaylistSummary>> getSummaries() =>
+      PlaylistDao.getSummaries();
+
   static Future<Playlist?> getById(int id) => PlaylistDao.getPlaylist(id);
 
   static Future<void> create(String name) async {
@@ -23,6 +26,9 @@ class PlaylistService {
 
   static Future<void> removeSong(int playlistId, String path) =>
       PlaylistDao.removeSong(playlistId, path);
+
+  static Future<void> reorderSongs(int playlistId, List<String> orderedPaths) =>
+      PlaylistDao.reorderSongs(playlistId, orderedPaths);
 
   /// Lit la playlist depuis son premier morceau lisible (les fichiers absents
   /// ou illisibles sont ignorés). Renvoie false si aucun morceau n'a pu être

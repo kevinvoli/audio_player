@@ -59,7 +59,7 @@ class _PulsingBarsWidgetState extends State<PulsingBarsWidget>
         children: List.generate(3, (i) {
           return AnimatedBuilder(
             animation: _animations[i],
-            builder: (_, __) => Container(
+            builder: (_, _) => Container(
               width: widget.size * 0.18,
               height: _animations[i].value,
               decoration: BoxDecoration(

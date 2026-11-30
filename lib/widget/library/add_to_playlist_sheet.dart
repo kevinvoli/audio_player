@@ -4,7 +4,7 @@ import 'package:audio_player/utils/formatters.dart';
 import 'package:flutter/material.dart';
 
 Future<void> showAddToPlaylistSheet(BuildContext context, Song song) async {
-  final playlists = await PlaylistService.getAll();
+  final playlists = await PlaylistService.getSummaries();
   if (!context.mounted) return;
 
   if (playlists.isEmpty) {
@@ -33,11 +33,9 @@ Future<void> showAddToPlaylistSheet(BuildContext context, Song song) async {
           (p) => ListTile(
             leading: const Icon(Icons.playlist_add),
             title: Text(p.name),
-            subtitle: Text(
-              pluralize(p.songPaths.length, 'morceau', 'morceaux'),
-            ),
+            subtitle: Text(pluralize(p.songCount, 'morceau', 'morceaux')),
             onTap: () async {
-              await PlaylistService.addSong(p.id!, song);
+              await PlaylistService.addSong(p.id, song);
               if (!sheetContext.mounted) return;
               Navigator.pop(sheetContext);
               ScaffoldMessenger.of(

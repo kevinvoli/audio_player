@@ -10,6 +10,7 @@ import io.flutter.plugin.common.MethodChannel.Result
 class EqualizerPlugin : FlutterPlugin, MethodCallHandler {
     private lateinit var channel: MethodChannel
     private var equalizer: Equalizer? = null
+    private var sessionId: Int = 0
 
     override fun onAttachedToEngine(binding: FlutterPlugin.FlutterPluginBinding) {
         channel = MethodChannel(binding.binaryMessenger, "com.example.audio_player/equalizer")
@@ -20,16 +21,23 @@ class EqualizerPlugin : FlutterPlugin, MethodCallHandler {
         channel.setMethodCallHandler(null)
         equalizer?.release()
         equalizer = null
+        sessionId = 0
     }
 
     override fun onMethodCall(call: MethodCall, result: Result) {
         when (call.method) {
             "init" -> {
-                val sessionId = call.argument<Int>("sessionId") ?: 0
+                val newSessionId = call.argument<Int>("sessionId") ?: 0
+                if (equalizer != null && sessionId == newSessionId) {
+                    result.success(null)
+                    return
+                }
                 try {
                     equalizer?.release()
-                    equalizer = Equalizer(0, sessionId)
-                    equalizer!!.enabled = true
+                    equalizer = null
+                    sessionId = 0
+                    equalizer = Equalizer(0, newSessionId)
+                    sessionId = newSessionId
                     result.success(null)
                 } catch (e: Exception) {
                     result.error("INIT_FAILED", e.message, null)
@@ -50,6 +58,19 @@ class EqualizerPlugin : FlutterPlugin, MethodCallHandler {
                     )
                 }
                 result.success(bands)
+            }
+            "getEnabled" -> {
+                val eq = equalizer
+                if (eq == null) { result.error("NOT_INIT", "Not initialized", null); return }
+                result.success(eq.enabled)
+            }
+            "getBandLevels" -> {
+                val eq = equalizer
+                if (eq == null) { result.error("NOT_INIT", "Not initialized", null); return }
+                val levels = (0 until eq.numberOfBands.toInt()).map { i ->
+                    eq.getBandLevel(i.toShort()).toInt()
+                }
+                result.success(levels)
             }
             "setBandLevel" -> {
                 val eq = equalizer
@@ -82,6 +103,7 @@ class EqualizerPlugin : FlutterPlugin, MethodCallHandler {
             "release" -> {
                 equalizer?.release()
                 equalizer = null
+                sessionId = 0
                 result.success(null)
             }
             else -> result.notImplemented()

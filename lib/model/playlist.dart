@@ -17,3 +17,15 @@ class Playlist {
     createdAt: DateTime.fromMillisecondsSinceEpoch(map['created_at'] as int),
   );
 }
+
+class PlaylistSummary {
+  final int id;
+  final String name;
+  final int songCount;
+
+  const PlaylistSummary({
+    required this.id,
+    required this.name,
+    required this.songCount,
+  });
+}

@@ -1,5 +1,5 @@
+import 'dart:async';
 import 'dart:io';
-import 'package:audio_player/services/player_service.dart';
 import 'package:audio_player/services/equalizer_service.dart';
 import 'package:flutter/material.dart';
 
@@ -13,8 +13,9 @@ class EqualizerPage extends StatefulWidget {
 class _EqualizerPageState extends State<EqualizerPage> {
   List<EqualizerBand> _bands = [];
   List<Map<String, dynamic>> _presets = [];
+  final EqualizerService _service = EqualizerService.instance;
   int _selectedPreset = -1;
-  bool _enabled = true;
+  bool _enabled = false;
   bool _loading = true;
   String? _error;
 
@@ -31,21 +32,28 @@ class _EqualizerPageState extends State<EqualizerPage> {
     }
   }
 
+  @override
+  void dispose() {
+    unawaited(_service.persist());
+    super.dispose();
+  }
+
   Future<void> _load() async {
     setState(() {
       _loading = true;
       _error = null;
     });
     try {
-      final sessionId = PlayerService().androidSessionId;
-      if (sessionId == null) {
-        throw Exception("Aucun flux audio actif.");
+      if (!_service.isAttached) {
+        throw Exception("Égaliseur non attaché à une session audio.");
       }
-      await EqualizerService.init(sessionId);
-      final bands = await EqualizerService.getBands();
-      final presets = await EqualizerService.getPresets();
+      final enabled = await _service.getEnabled();
+      final bands = await _service.getBands();
+      final presets = await _service.getPresets();
       if (mounted) {
         setState(() {
+          _enabled = enabled;
+          _selectedPreset = _service.settings.presetIndex ?? -1;
           _bands = bands;
           _presets = presets;
           _loading = false;
@@ -64,32 +72,36 @@ class _EqualizerPageState extends State<EqualizerPage> {
 
   Future<void> _setBandLevel(int index, double dbValue) async {
     final levelMb = (dbValue * 100).round();
-    setState(() => _bands[index].levelMillibels = levelMb);
-    await EqualizerService.setBandLevel(index, levelMb);
+    setState(() {
+      _bands[index].levelMillibels = levelMb;
+      _selectedPreset = -1;
+    });
+    await _service.setBandLevel(index, levelMb);
   }
+
+  Future<void> _commitBandLevels() => _service.persist();
 
   Future<void> _applyPreset(int presetIndex) async {
     setState(() => _selectedPreset = presetIndex);
-    await EqualizerService.usePreset(presetIndex);
-    final bands = await EqualizerService.getBands();
+    await _service.usePreset(presetIndex);
+    final bands = await _service.getBands();
     if (mounted) setState(() => _bands = bands);
   }
 
   Future<void> _toggleEnabled(bool val) async {
     setState(() => _enabled = val);
-    await EqualizerService.setEnabled(val);
+    await _service.setEnabled(val);
   }
 
   Future<void> _resetAll() async {
-    for (final band in _bands) {
-      await EqualizerService.setBandLevel(band.index, 0);
-    }
-    final bands = await EqualizerService.getBands();
-    if (mounted)
+    await _service.resetBands();
+    final bands = await _service.getBands();
+    if (mounted) {
       setState(() {
         _bands = bands;
         _selectedPreset = -1;
       });
+    }
   }
 
   @override
@@ -162,7 +174,7 @@ class _EqualizerPageState extends State<EqualizerPage> {
               child: ListView.separated(
                 scrollDirection: Axis.horizontal,
                 itemCount: _presets.length,
-                separatorBuilder: (_, __) => const SizedBox(width: 8),
+                separatorBuilder: (_, _) => const SizedBox(width: 8),
                 itemBuilder: (_, i) => FilterChip(
                   label: Text(_presets[i]['name'] as String),
                   selected: _selectedPreset == i,
@@ -225,6 +237,7 @@ class _EqualizerPageState extends State<EqualizerPage> {
                   onChanged: _enabled
                       ? (v) => _setBandLevel(band.index, v)
                       : null,
+                  onChangeEnd: _enabled ? (_) => _commitBandLevels() : null,
                 ),
               ),
             ),

@@ -66,6 +66,7 @@ class PlayerHarness {
     when(() => player.setSpeed(any())).thenAnswer((_) async {});
     when(() => player.shuffleModeEnabled).thenReturn(false);
     when(() => player.loopMode).thenReturn(LoopMode.off);
+    when(() => player.speed).thenReturn(1.0);
     when(() => player.seekToNext()).thenAnswer((_) async {});
     when(() => player.seekToPrevious()).thenAnswer((_) async {});
     when(() => player.position).thenReturn(Duration.zero);

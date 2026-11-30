@@ -56,16 +56,36 @@ void main() {
     return songs;
   }
 
+  Future<SessionSnapshot?> savedSession() => PersistenceService.loadSession();
+
+  Future<List<String>> savedPaths() async =>
+      (await savedSession())?.paths ?? const [];
+
+  Future<int> savedIndex() async => (await savedSession())?.currentIndex ?? 0;
+
+  Future<String?> savedPath() async => (await savedSession())?.currentPath;
+
+  Future<Duration> savedPosition() async =>
+      Duration(milliseconds: (await savedSession())?.positionMs ?? 0);
+
+  Future<void> seedPosition(Duration position) =>
+      PersistenceService.saveSession(
+        SessionSnapshot(
+          paths: const ['/seed.mp3'],
+          positionMs: position.inMilliseconds,
+        ),
+      );
+
   Future<void> expectPersisted(
     List<Song> songs, {
     required int index,
     Duration? position,
   }) async {
-    expect(await PersistenceService.loadPlaylist(), paths(songs));
-    expect(await PersistenceService.loadCurrentIndex(), index);
-    expect(await PersistenceService.loadCurrentPath(), songs[index].path);
+    expect(await savedPaths(), paths(songs));
+    expect(await savedIndex(), index);
+    expect(await savedPath(), songs[index].path);
     if (position != null) {
-      expect(await PersistenceService.loadPosition(), position);
+      expect(await savedPosition(), position);
     }
   }
 
@@ -185,7 +205,6 @@ void main() {
       'PlayerInterruptedException : ignorée, état et persistance inchangés',
       () async {
         final before = await loaded(2, index: 1);
-        await h.service.persistQueue();
         stubSetAudioSourcesThrows(h, PlayerInterruptedException('remplacé'));
 
         await h.service.loadQueue(buildSongs(4), autoplay: true);
@@ -231,7 +250,7 @@ void main() {
         throwsA(isA<Exception>()),
       );
       expect(h.service.queue.value, isEmpty);
-      expect(await PersistenceService.loadPlaylist(), isEmpty);
+      expect(await savedPaths(), isEmpty);
     });
 
     test('efface la boucle A-B', () async {
@@ -257,9 +276,9 @@ void main() {
     test(
       'la position persistée est remise à zéro sans initialPosition',
       () async {
-        await PersistenceService.savePosition(const Duration(seconds: 99));
+        await seedPosition(const Duration(seconds: 99));
         await h.service.loadQueue(buildSongs(2));
-        expect(await PersistenceService.loadPosition(), Duration.zero);
+        expect(await savedPosition(), Duration.zero);
       },
     );
   });
@@ -338,7 +357,7 @@ void main() {
           ),
         ).called(1);
         expect(hh.service.queue.value, second);
-        expect(await PersistenceService.loadPlaylist(), paths(second));
+        expect(await savedPaths(), paths(second));
       },
     );
 
@@ -420,9 +439,9 @@ void main() {
         expect(firstPlays, 0);
         expect(hh.service.queue.value, winner);
         expect(hh.service.currentIndex, 2);
-        expect(await PersistenceService.loadPlaylist(), paths(winner));
-        expect(await PersistenceService.loadCurrentIndex(), 2);
-        expect(await PersistenceService.loadPosition(), Duration.zero);
+        expect(await savedPaths(), paths(winner));
+        expect(await savedIndex(), 2);
+        expect(await savedPosition(), Duration.zero);
       },
     );
 
@@ -453,7 +472,7 @@ void main() {
         ),
       ).called(1);
       expect(hh.service.queue.value, last);
-      expect(await PersistenceService.loadPlaylist(), paths(last));
+      expect(await savedPaths(), paths(last));
     });
 
     test('dernier appel lent, précédent rapide : le dernier gagne', () async {
@@ -469,7 +488,7 @@ void main() {
 
       expect(hh.service.queue.value, slowSongs);
       expect(hh.service.currentIndex, 1);
-      expect(await PersistenceService.loadPlaylist(), paths(slowSongs));
+      expect(await savedPaths(), paths(slowSongs));
     });
 
     test('résolveur en échec : exception remontée, état intact', () async {
@@ -491,7 +510,7 @@ void main() {
         ),
       );
       expect(hh.service.queue.value, existing);
-      expect(await PersistenceService.loadPlaylist(), paths(existing));
+      expect(await savedPaths(), paths(existing));
     });
 
     test('résolveur en échec : les index émis restent suivis', () async {
@@ -523,7 +542,7 @@ void main() {
 
       verifyNever(() => hh.player.insertAudioSource(any(), any()));
       expect(hh.service.queue.value, existing);
-      expect(await PersistenceService.loadPlaylist(), paths(existing));
+      expect(await savedPaths(), paths(existing));
     });
   });
 
@@ -806,10 +825,14 @@ void main() {
       String? path,
       Duration position = Duration.zero,
     }) async {
-      await PersistenceService.savePlaylist(paths(songs));
-      await PersistenceService.saveCurrentIndex(index);
-      if (path != null) await PersistenceService.saveCurrentPath(path);
-      await PersistenceService.savePosition(position);
+      await PersistenceService.saveSession(
+        SessionSnapshot(
+          paths: paths(songs),
+          currentPath: path,
+          currentIndex: index,
+          positionMs: position.inMilliseconds,
+        ),
+      );
     }
 
     PlayerHarness harnessWithLoader(
@@ -937,7 +960,7 @@ void main() {
 
         await harness.service.restoreSession();
 
-        expect(await PersistenceService.loadPlaylist(), isEmpty);
+        expect(await savedPaths(), isEmpty);
         expect(harness.service.queue.value, isEmpty);
         verifyNever(
           () => harness.player.setAudioSources(
@@ -969,9 +992,9 @@ void main() {
         expect(harness.service.currentSong, isNull);
         verify(() => harness.player.clearAudioSources()).called(1);
         verifyNever(() => harness.player.stop());
-        expect(await PersistenceService.loadPlaylist(), isEmpty);
-        expect(await PersistenceService.loadCurrentIndex(), 0);
-        expect(await PersistenceService.loadCurrentPath(), isNull);
+        expect(await savedPaths(), isEmpty);
+        expect(await savedIndex(), 0);
+        expect(await savedPath(), isNull);
         expect(harness.service.isRestoring.value, isFalse);
       });
 
@@ -984,7 +1007,7 @@ void main() {
 
         verify(() => harness.player.stop()).called(1);
         expect(harness.service.queue.value, isEmpty);
-        expect(await PersistenceService.loadPlaylist(), isEmpty);
+        expect(await savedPaths(), isEmpty);
       });
     });
 
@@ -999,7 +1022,7 @@ void main() {
         await harness.service.restoreSession();
 
         expect(harness.service.queue.value, isEmpty);
-        expect(await PersistenceService.loadPlaylist(), paths(songs));
+        expect(await savedPaths(), paths(songs));
         expect(harness.service.isRestoring.value, isFalse);
       },
     );
@@ -1029,8 +1052,8 @@ void main() {
 
       expect(harness.service.queue.value, songs);
       expect(harness.service.currentIndex, 1);
-      expect(await PersistenceService.loadPlaylist(), paths(songs));
-      expect(await PersistenceService.loadCurrentIndex(), 1);
+      expect(await savedPaths(), paths(songs));
+      expect(await savedIndex(), 1);
     });
 
     test(
@@ -1048,8 +1071,8 @@ void main() {
         await pumpEventQueue();
 
         expect(harness.service.currentIndex, 2);
-        expect(await PersistenceService.loadCurrentIndex(), 2);
-        expect(await PersistenceService.loadCurrentPath(), songs[2].path);
+        expect(await savedIndex(), 2);
+        expect(await savedPath(), songs[2].path);
       },
     );
   });
@@ -1071,25 +1094,18 @@ void main() {
       expect(h.service.currentIndex, 1);
       expect(h.service.currentSong, songs[2]);
       verify(() => h.player.removeAudioSourceAt(0)).called(1);
-      expect(await PersistenceService.loadPlaylist(), [
-        songs[1].path,
-        songs[2].path,
-        songs[3].path,
-      ]);
-      expect(await PersistenceService.loadCurrentIndex(), 1);
-      expect(await PersistenceService.loadCurrentPath(), songs[2].path);
+      expect(await savedPaths(), [songs[1].path, songs[2].path, songs[3].path]);
+      expect(await savedIndex(), 1);
+      expect(await savedPath(), songs[2].path);
     });
 
     test(
       'avant la piste courante : la position persistée est conservée',
       () async {
         await loaded(4, index: 2);
-        await PersistenceService.savePosition(const Duration(seconds: 20));
+        when(() => h.player.position).thenReturn(const Duration(seconds: 20));
         await h.service.removeAt(0);
-        expect(
-          await PersistenceService.loadPosition(),
-          const Duration(seconds: 20),
-        );
+        expect(await savedPosition(), const Duration(seconds: 20));
       },
     );
 
@@ -1099,21 +1115,21 @@ void main() {
 
       expect(h.service.queue.value, [songs[0], songs[1], songs[2]]);
       expect(h.service.currentIndex, 1);
-      expect(await PersistenceService.loadCurrentPath(), songs[1].path);
+      expect(await savedPath(), songs[1].path);
     });
 
     test(
       'la piste courante : le suivant devient courant, position remise à 0',
       () async {
         final songs = await loaded(3, index: 1);
-        await PersistenceService.savePosition(const Duration(seconds: 20));
+        when(() => h.player.position).thenReturn(const Duration(seconds: 20));
         await h.service.removeAt(1);
 
         expect(h.service.queue.value, [songs[0], songs[2]]);
         expect(h.service.currentIndex, 1);
         expect(h.service.currentSong, songs[2]);
-        expect(await PersistenceService.loadCurrentPath(), songs[2].path);
-        expect(await PersistenceService.loadPosition(), Duration.zero);
+        expect(await savedPath(), songs[2].path);
+        expect(await savedPosition(), Duration.zero);
       },
     );
 
@@ -1123,7 +1139,7 @@ void main() {
 
       expect(h.service.currentIndex, 1);
       expect(h.service.currentSong, songs[1]);
-      expect(await PersistenceService.loadCurrentIndex(), 1);
+      expect(await savedIndex(), 1);
     });
 
     test(
@@ -1139,9 +1155,9 @@ void main() {
           () => h.player.removeAudioSourceAt(0),
           () => h.player.stop(),
         ]);
-        expect(await PersistenceService.loadPlaylist(), isEmpty);
-        expect(await PersistenceService.loadCurrentPath(), isNull);
-        expect(await PersistenceService.loadCurrentIndex(), 0);
+        expect(await savedPaths(), isEmpty);
+        expect(await savedPath(), isNull);
+        expect(await savedIndex(), 0);
       },
     );
 
@@ -1173,11 +1189,8 @@ void main() {
 
         expect(h.service.queue.value, [songs[1], songs[2]]);
         expect(h.service.currentIndex, 1);
-        expect(await PersistenceService.loadPlaylist(), [
-          songs[1].path,
-          songs[2].path,
-        ]);
-        expect(await PersistenceService.loadCurrentIndex(), 1);
+        expect(await savedPaths(), [songs[1].path, songs[2].path]);
+        expect(await savedIndex(), 1);
       },
     );
 
@@ -1193,7 +1206,7 @@ void main() {
 
         expect(h.service.queue.value, isEmpty);
         verify(() => h.player.stop()).called(1);
-        expect(await PersistenceService.loadPlaylist(), isEmpty);
+        expect(await savedPaths(), isEmpty);
       },
     );
 
@@ -1231,9 +1244,9 @@ void main() {
       expect(h.service.currentIndex, 2);
       expect(h.service.currentSong, songs[1]);
       verify(() => h.player.insertAudioSource(0, any())).called(1);
-      expect(await PersistenceService.loadCurrentIndex(), 2);
-      expect(await PersistenceService.loadCurrentPath(), songs[1].path);
-      expect((await PersistenceService.loadPlaylist()).first, extra.path);
+      expect(await savedIndex(), 2);
+      expect(await savedPath(), songs[1].path);
+      expect((await savedPaths()).first, extra.path);
     });
 
     test('à la position de la piste courante : index incrémenté', () async {
@@ -1265,7 +1278,7 @@ void main() {
     test(
       'file vide : setAudioSources, morceau courant, position à 0, persisté',
       () async {
-        await PersistenceService.savePosition(const Duration(seconds: 9));
+        await seedPosition(const Duration(seconds: 9));
 
         expect(await h.service.insertAt(0, extra), isTrue);
 
@@ -1286,7 +1299,6 @@ void main() {
       for (final entry in failures.entries) {
         test('${entry.key} : rollback, false, persistance inchangée', () async {
           final songs = await loaded(3, index: 1);
-          await h.service.persistQueue();
           final before = h.service.queue.value;
           when(
             () => h.player.insertAudioSource(any(), any()),
@@ -1298,8 +1310,8 @@ void main() {
           expect(h.service.currentIndex, 1);
           expect(h.service.currentSong, songs[1]);
           verify(() => h.player.removeAudioSourceAt(0)).called(1);
-          expect(await PersistenceService.loadPlaylist(), paths(songs));
-          expect(await PersistenceService.loadCurrentIndex(), 1);
+          expect(await savedPaths(), paths(songs));
+          expect(await savedIndex(), 1);
         });
       }
 
@@ -1341,7 +1353,7 @@ void main() {
 
         expect(h.service.queue.value, isEmpty);
         expect(h.service.currentSong, isNull);
-        expect(await PersistenceService.loadPlaylist(), isEmpty);
+        expect(await savedPaths(), isEmpty);
       });
 
       test(
@@ -1434,21 +1446,287 @@ void main() {
     });
   });
 
-  group('persistQueue', () {
-    test('persiste playlist, index et chemin courant', () async {
-      final songs = buildSongs(3);
-      await h.service.loadQueue(songs, initialIndex: 2);
-      await PersistenceService.clear();
+  group('sauvegarde des modes de lecture', () {
+    test('toggleShuffle : le mode est persisté', () async {
+      await loaded(3, index: 1);
+      when(() => h.player.shuffleModeEnabled).thenReturn(true);
 
-      await h.service.persistQueue();
+      await h.service.toggleShuffle();
 
-      await expectPersisted(songs, index: 2);
+      final session = await savedSession();
+      expect(session?.shuffle, isTrue);
+      expect(session?.currentPath, h.service.currentSong?.path);
     });
 
-    test('file vide : playlist vide, pas de chemin courant', () async {
-      await h.service.persistQueue();
-      expect(await PersistenceService.loadPlaylist(), isEmpty);
-      expect(await PersistenceService.loadCurrentPath(), isNull);
+    test('cycleLoopMode : le mode de répétition est persisté', () async {
+      await loaded(2);
+      when(() => h.player.loopMode).thenReturn(LoopMode.all);
+
+      await h.service.cycleLoopMode();
+
+      expect((await savedSession())?.loopMode, 'all');
+    });
+
+    test('setSpeed : la vitesse est persistée', () async {
+      await loaded(2);
+      when(() => h.player.speed).thenReturn(1.5);
+
+      await h.service.setSpeed(1.5);
+
+      expect((await savedSession())?.speed, 1.5);
+    });
+
+    test('la position du player est conservée dans la sauvegarde', () async {
+      await loaded(2);
+      when(() => h.player.position).thenReturn(const Duration(seconds: 12));
+
+      await h.service.setSpeed(2);
+
+      expect(await savedPosition(), const Duration(seconds: 12));
+    });
+
+    test("file vide : rien n'est sauvegardé", () async {
+      await h.service.toggleShuffle();
+      await h.service.cycleLoopMode();
+      await h.service.setSpeed(1.5);
+
+      expect(await savedSession(), isNull);
+    });
+  });
+
+  group('restauration des modes de lecture', () {
+    Future<PlayerHarness> restore(
+      List<Song> songs,
+      SessionSnapshot snapshot,
+    ) async {
+      await PersistenceService.saveSession(snapshot);
+      final harness = PlayerHarness(loadSongs: (_) async => songs);
+      addTearDown(harness.dispose);
+      await harness.service.restoreSession();
+      return harness;
+    }
+
+    test(
+      'shuffle, répétition et vitesse appliqués après setAudioSources',
+      () async {
+        final songs = buildSongs(2);
+        final harness = await restore(
+          songs,
+          SessionSnapshot(
+            paths: paths(songs),
+            shuffle: true,
+            loopMode: 'one',
+            speed: 1.25,
+          ),
+        );
+
+        verifyInOrder([
+          () => harness.player.setAudioSources(
+            any(),
+            initialIndex: any(named: 'initialIndex'),
+            initialPosition: any(named: 'initialPosition'),
+          ),
+          () => harness.player.setShuffleModeEnabled(true),
+          () => harness.player.setLoopMode(LoopMode.one),
+          () => harness.player.setSpeed(1.25),
+        ]);
+        verifyNever(() => harness.player.shuffle());
+      },
+    );
+
+    test('loopMode inconnu : repli sur off', () async {
+      final songs = buildSongs(2);
+      final harness = await restore(
+        songs,
+        SessionSnapshot(paths: paths(songs), loopMode: 'inconnu'),
+      );
+
+      verify(() => harness.player.setLoopMode(LoopMode.off)).called(1);
+    });
+
+    test('la session sauvegardée reflète les modes restaurés', () async {
+      final songs = buildSongs(2);
+      final harness = PlayerHarness(loadSongs: (_) async => songs);
+      addTearDown(harness.dispose);
+      await PersistenceService.saveSession(
+        SessionSnapshot(
+          paths: paths(songs),
+          shuffle: true,
+          loopMode: 'all',
+          speed: 1.5,
+        ),
+      );
+      when(() => harness.player.setShuffleModeEnabled(any())).thenAnswer((
+        i,
+      ) async {
+        when(
+          () => harness.player.shuffleModeEnabled,
+        ).thenReturn(i.positionalArguments.first as bool);
+      });
+      when(() => harness.player.setLoopMode(any())).thenAnswer((i) async {
+        when(
+          () => harness.player.loopMode,
+        ).thenReturn(i.positionalArguments.first as LoopMode);
+      });
+      when(() => harness.player.setSpeed(any())).thenAnswer((i) async {
+        when(
+          () => harness.player.speed,
+        ).thenReturn(i.positionalArguments.first as double);
+      });
+
+      await harness.service.restoreSession();
+
+      final session = await savedSession();
+      expect(session?.shuffle, isTrue);
+      expect(session?.loopMode, 'all');
+      expect(session?.speed, 1.5);
+    });
+
+    test("aucune sauvegarde avant l'application des modes", () async {
+      final songs = buildSongs(2);
+      final original = SessionSnapshot(
+        paths: paths(songs),
+        shuffle: true,
+        loopMode: 'one',
+        speed: 1.25,
+      );
+      await PersistenceService.saveSession(original);
+      final harness = PlayerHarness(loadSongs: (_) async => songs);
+      addTearDown(harness.dispose);
+      SessionSnapshot? seenAtFirstMode;
+      when(() => harness.player.setShuffleModeEnabled(any())).thenAnswer((
+        _,
+      ) async {
+        seenAtFirstMode = await savedSession();
+      });
+
+      await harness.service.restoreSession();
+
+      expect(seenAtFirstMode?.toJson(), original.toJson());
+    });
+
+    test(
+      'chargement dépassé par un loadQueue utilisateur : ni modes, ni sauvegarde '
+      'de la position restaurée',
+      () async {
+        final songs = buildSongs(2);
+        await PersistenceService.saveSession(
+          SessionSnapshot(
+            paths: paths(songs),
+            positionMs: 30000,
+            shuffle: true,
+            loopMode: 'one',
+            speed: 1.25,
+          ),
+        );
+        final slow = Completer<Uri?>();
+        final harness = PlayerHarness(
+          loadSongs: (_) async => songs,
+          resolveArtwork: (s) =>
+              s == songs.first ? slow.future : Future.value(),
+        );
+        addTearDown(harness.dispose);
+        final userQueue = buildSongs(3);
+
+        final restoring = harness.service.restoreSession();
+        await pumpEventQueue();
+        await harness.service.loadQueue(userQueue, initialIndex: 2);
+        slow.complete(null);
+        await restoring;
+
+        verifyNever(() => harness.player.setShuffleModeEnabled(any()));
+        verifyNever(() => harness.player.setLoopMode(any()));
+        verifyNever(() => harness.player.setSpeed(any()));
+        final session = await savedSession();
+        expect(session?.paths, paths(userQueue));
+        expect(session?.positionMs, 0);
+        expect(harness.service.queue.value, userQueue);
+      },
+    );
+
+    test(
+      'PlayerInterruptedException au chargement : ni modes, ni sauvegarde',
+      () async {
+        final songs = buildSongs(2);
+        final original = SessionSnapshot(
+          paths: paths(songs),
+          shuffle: true,
+          speed: 1.25,
+        );
+        await PersistenceService.saveSession(original);
+        final harness = PlayerHarness(loadSongs: (_) async => songs);
+        addTearDown(harness.dispose);
+        stubSetAudioSourcesThrows(
+          harness,
+          PlayerInterruptedException('remplacé'),
+        );
+
+        await harness.service.restoreSession();
+
+        verifyNever(() => harness.player.setShuffleModeEnabled(any()));
+        verifyNever(() => harness.player.setSpeed(any()));
+        expect((await savedSession())?.toJson(), original.toJson());
+      },
+    );
+
+    test('un mode qui échoue : les modes sauvegardés sont intacts', () async {
+      final songs = buildSongs(2);
+      final original = SessionSnapshot(
+        paths: paths(songs),
+        shuffle: true,
+        loopMode: 'one',
+        speed: 1.25,
+      );
+      await PersistenceService.saveSession(original);
+      final harness = PlayerHarness(loadSongs: (_) async => songs);
+      addTearDown(harness.dispose);
+      when(
+        () => harness.player.setSpeed(any()),
+      ).thenAnswer((_) => Future<void>.error(StateError('vitesse refusée')));
+
+      await harness.service.restoreSession();
+
+      expect((await savedSession())?.toJson(), original.toJson());
+      expect(harness.service.isRestoring.value, isFalse);
+    });
+
+    test('PlayerException : modes non appliqués', () async {
+      final songs = buildSongs(2);
+      await PersistenceService.saveSession(
+        SessionSnapshot(paths: paths(songs), shuffle: true),
+      );
+      final harness = PlayerHarness(loadSongs: (_) async => songs);
+      addTearDown(harness.dispose);
+      stubSetAudioSourcesThrows(harness, playerException());
+
+      await harness.service.restoreSession();
+
+      verifyNever(() => harness.player.setShuffleModeEnabled(any()));
+      verifyNever(() => harness.player.setSpeed(any()));
+    });
+
+    test('ancien format migré : restauré avec les modes par défaut', () async {
+      final songs = buildSongs(2);
+      SharedPreferences.setMockInitialValues({
+        'playlist_paths': '["${songs[0].path}","${songs[1].path}"]',
+        'current_index': 1,
+        'current_path': songs[1].path,
+        'current_position_ms': 5000,
+      });
+      final harness = PlayerHarness(loadSongs: (_) async => songs);
+      addTearDown(harness.dispose);
+
+      await harness.service.restoreSession();
+
+      expect(harness.service.currentIndex, 1);
+      verifySetAudioSources(
+        harness,
+        initialIndex: 1,
+        initialPosition: const Duration(seconds: 5),
+      ).called(1);
+      verify(() => harness.player.setShuffleModeEnabled(false)).called(1);
+      verify(() => harness.player.setLoopMode(LoopMode.off)).called(1);
+      verify(() => harness.player.setSpeed(1.0)).called(1);
     });
   });
 

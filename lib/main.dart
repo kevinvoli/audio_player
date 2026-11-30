@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:audio_player/services/equalizer_service.dart';
 import 'package:audio_player/services/player_service.dart';
 import 'package:audio_player/services/theme_controller.dart';
 import 'package:audio_player/widget/nav_bar_widget.dart';
@@ -25,7 +26,14 @@ Future<void> main() async {
   final audioService = PlayerService();
   await audioService.initSession();
   runApp(const MyApp());
-  unawaited(audioService.restoreSession());
+  unawaited(
+    audioService
+        .restoreSession()
+        .then((_) => EqualizerService.instance.start())
+        .catchError((Object e) {
+          debugPrint('Démarrage différé échoué : $e');
+        }),
+  );
 }
 
 class MyApp extends StatelessWidget {
