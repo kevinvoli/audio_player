@@ -42,7 +42,6 @@ dependencies:
   path: ^1.9.1
   audio_metadata_reader: ^1.8.1
   shared_preferences: ^2.2.2
-  palette_generator: ^0.3.3
   sqflite: ^2.3.2
   just_audio_background: 0.0.1-beta.17
   device_info_plus: ^11.5.0

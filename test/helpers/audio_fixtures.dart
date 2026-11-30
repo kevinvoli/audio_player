@@ -78,10 +78,16 @@ Future<File> writeText(Directory dir, String name, String content) =>
     writeBytes(dir, name, utf8.encode(content));
 
 /// MP3 minimal (3 trames MPEG-1 Layer III 128 kb/s 44,1 kHz) précédé d'un tag
-/// ID3v2.3 portant `TIT2` et, si fournies, des paroles `USLT` (Latin-1).
+/// ID3v2.3 portant `TIT2` et, si fournies, des paroles `USLT` (Latin-1) et une
+/// pochette `APIC` (couverture avant).
 /// Un WAV ne peut pas embarquer de paroles : audio_metadata_reader ne les lit
 /// que pour MP3, FLAC, OGG, MP4 et APE.
-Uint8List buildMp3({String? title, String? lyrics}) {
+Uint8List buildMp3({
+  String? title,
+  String? lyrics,
+  List<int>? picture,
+  String pictureMimetype = 'image/png',
+}) {
   Uint8List frame(String id, List<int> content) =>
       (BytesBuilder()
             ..add(ascii.encode(id))
@@ -97,6 +103,18 @@ Uint8List buildMp3({String? title, String? lyrics}) {
   if (lyrics != null) {
     frames.add(
       frame('USLT', [0, ...ascii.encode('eng'), 0, ...latin1.encode(lyrics)]),
+    );
+  }
+  if (picture != null) {
+    frames.add(
+      frame('APIC', [
+        0,
+        ...latin1.encode(pictureMimetype),
+        0,
+        3,
+        0,
+        ...picture,
+      ]),
     );
   }
   final tagSize = frames.length;

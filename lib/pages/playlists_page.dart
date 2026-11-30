@@ -4,6 +4,7 @@ import 'package:audio_player/services/player_service.dart';
 import 'package:audio_player/services/playlist_service.dart';
 import 'package:audio_player/utils/formatters.dart';
 import 'package:audio_player/widget/common/empty_state.dart';
+import 'package:audio_player/widget/common/name_prompt_dialog.dart';
 import 'package:audio_player/widget/common/playback_error.dart';
 import 'package:flutter/material.dart';
 import 'package:just_audio/just_audio.dart';
@@ -16,7 +17,7 @@ class PlaylistsPage extends StatefulWidget {
 }
 
 class _PlaylistsPageState extends State<PlaylistsPage> {
-  List<Playlist> _playlists = [];
+  List<PlaylistSummary> _playlists = [];
   bool _loading = true;
 
   @override
@@ -26,7 +27,7 @@ class _PlaylistsPageState extends State<PlaylistsPage> {
   }
 
   Future<void> _load() async {
-    final list = await PlaylistService.getAll();
+    final list = await PlaylistService.getSummaries();
     if (mounted) {
       setState(() {
         _playlists = list;
@@ -36,20 +37,24 @@ class _PlaylistsPageState extends State<PlaylistsPage> {
   }
 
   Future<void> _createPlaylist() async {
-    final name = await _promptName(context, "Nouvelle playlist", "");
+    final name = await showNamePrompt(context, title: "Nouvelle playlist");
     if (name == null || name.trim().isEmpty) return;
     await PlaylistService.create(name.trim());
     await _load();
   }
 
-  Future<void> _renamePlaylist(Playlist p) async {
-    final name = await _promptName(context, "Renommer", p.name);
+  Future<void> _renamePlaylist(PlaylistSummary p) async {
+    final name = await showNamePrompt(
+      context,
+      title: "Renommer",
+      initial: p.name,
+    );
     if (name == null || name.trim().isEmpty) return;
-    await PlaylistService.rename(p.id!, name.trim());
+    await PlaylistService.rename(p.id, name.trim());
     await _load();
   }
 
-  Future<void> _deletePlaylist(Playlist p) async {
+  Future<void> _deletePlaylist(PlaylistSummary p) async {
     final ok = await showDialog<bool>(
       context: context,
       builder: (_) => AlertDialog(
@@ -68,13 +73,13 @@ class _PlaylistsPageState extends State<PlaylistsPage> {
       ),
     );
     if (ok != true) return;
-    await PlaylistService.delete(p.id!);
+    await PlaylistService.delete(p.id);
     await _load();
   }
 
-  Future<void> _playPlaylist(Playlist p) async {
+  Future<void> _playPlaylist(PlaylistSummary p) async {
     final messenger = ScaffoldMessenger.of(context);
-    if (p.songPaths.isEmpty) {
+    if (p.songCount == 0) {
       messenger.showSnackBar(
         const SnackBar(content: Text("Cette playlist est vide")),
       );
@@ -82,7 +87,9 @@ class _PlaylistsPageState extends State<PlaylistsPage> {
     }
     final bool played;
     try {
-      played = await PlaylistService.play(p);
+      final playlist = await PlaylistService.getById(p.id);
+      if (playlist == null) return;
+      played = await PlaylistService.play(playlist);
     } on PlayerException {
       if (mounted) showPlaybackError(context);
       return;
@@ -92,35 +99,6 @@ class _PlaylistsPageState extends State<PlaylistsPage> {
         content: Text(
           played ? "Lecture de « ${p.name} »" : "Aucun morceau disponible",
         ),
-      ),
-    );
-  }
-
-  static Future<String?> _promptName(
-    BuildContext context,
-    String title,
-    String initial,
-  ) {
-    final controller = TextEditingController(text: initial);
-    return showDialog<String>(
-      context: context,
-      builder: (_) => AlertDialog(
-        title: Text(title),
-        content: TextField(
-          controller: controller,
-          autofocus: true,
-          decoration: const InputDecoration(hintText: "Nom de la playlist"),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: const Text("Annuler"),
-          ),
-          TextButton(
-            onPressed: () => Navigator.pop(context, controller.text),
-            child: const Text("OK"),
-          ),
-        ],
       ),
     );
   }
@@ -154,7 +132,7 @@ class _PlaylistsPageState extends State<PlaylistsPage> {
     );
   }
 
-  Widget _tile(Playlist p) {
+  Widget _tile(PlaylistSummary p) {
     return ListTile(
       leading: CircleAvatar(
         backgroundColor: Theme.of(context).colorScheme.primaryContainer,
@@ -162,7 +140,7 @@ class _PlaylistsPageState extends State<PlaylistsPage> {
       ),
       title: Text(p.name, maxLines: 1, overflow: TextOverflow.ellipsis),
       subtitle: Text(
-        pluralize(p.songPaths.length, 'morceau', 'morceaux'),
+        pluralize(p.songCount, 'morceau', 'morceaux'),
         style: const TextStyle(fontSize: 12),
       ),
       trailing: Row(
@@ -195,7 +173,7 @@ class _PlaylistsPageState extends State<PlaylistsPage> {
         await Navigator.push(
           context,
           MaterialPageRoute(
-            builder: (_) => PlaylistDetailPage(playlistId: p.id!),
+            builder: (_) => PlaylistDetailPage(playlistId: p.id),
           ),
         );
         await _load();

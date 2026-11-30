@@ -296,7 +296,96 @@ void main() {
     });
   });
 
+  group('queueIndexByPath', () {
+    test('file vide : table vide', () {
+      expect(queueIndexByPath(const []), isEmpty);
+    });
+
+    test("associe chaque chemin à son index d'origine", () {
+      expect(queueIndexByPath(library), {
+        '/b.mp3': 0,
+        '/a.mp3': 1,
+        '/z.mp3': 2,
+        '/n.mp3': 3,
+      });
+    });
+
+    test('chemin dupliqué : première occurrence indexée', () {
+      final copy = buildSong(path: '/a.mp3', title: 'Aqualung bis');
+      expect(queueIndexByPath([bohemian, aqualung, copy, aqualung]), {
+        '/b.mp3': 0,
+        '/a.mp3': 1,
+      });
+    });
+  });
+
+  group('indexInQueue', () {
+    test('instance présente : index lu dans la table', () {
+      expect(indexInQueue(library, queueIndexByPath(library), zebra), 2);
+    });
+
+    test('chemin absent : -1', () {
+      final stranger = buildSong(path: '/inconnu.mp3');
+      expect(indexInQueue(library, queueIndexByPath(library), stranger), -1);
+    });
+
+    test('instance distincte au chemin dupliqué : son propre index', () {
+      final copy = buildSong(path: '/a.mp3');
+      final queue = [bohemian, aqualung, copy];
+      final table = queueIndexByPath(queue);
+      expect(indexInQueue(queue, table, aqualung), 1);
+      expect(indexInQueue(queue, table, copy), 2);
+    });
+
+    test("même chemin mais autre instance que celles de la file : -1", () {
+      final other = buildSong(path: '/a.mp3');
+      expect(indexInQueue(library, queueIndexByPath(library), other), -1);
+    });
+  });
+
+  group('QueueIndexCache', () {
+    test('même liste : table réutilisée', () {
+      final cache = QueueIndexCache();
+      expect(cache.of(library), same(cache.of(library)));
+    });
+
+    test('nouvelle liste de même contenu : table recalculée', () {
+      final cache = QueueIndexCache();
+      final first = cache.of(library);
+      expect(cache.of(List<Song>.unmodifiable(library)), isNot(same(first)));
+    });
+
+    test('file modifiée : index à jour', () {
+      final cache = QueueIndexCache();
+      cache.of(library);
+      final shorter = List<Song>.unmodifiable([aqualung, zebra]);
+      expect(cache.of(shorter), {'/a.mp3': 0, '/z.mp3': 1});
+    });
+  });
+
   group('resolvePlayAction', () {
+    test('table fournie : même résultat que sans table', () {
+      final action = resolvePlayAction(
+        queue: library,
+        tapped: untitled,
+        sortMode: SortMode.byDefault,
+        queueIndex: queueIndexByPath(library),
+      );
+      expect((action as SeekTo).queueIndex, 3);
+    });
+
+    test('chemin dupliqué dans la file : SeekTo sur la bonne occurrence', () {
+      final copy = buildSong(path: '/b.mp3', title: 'Bohemian Rhapsody');
+      final queue = [bohemian, aqualung, copy];
+      final action = resolvePlayAction(
+        queue: queue,
+        tapped: copy,
+        sortMode: SortMode.byDefault,
+        queueIndex: queueIndexByPath(queue),
+      );
+      expect((action as SeekTo).queueIndex, 2);
+    });
+
     test("ordre par défaut : SeekTo sur l'index dans la file", () {
       final action = resolvePlayAction(
         queue: library,

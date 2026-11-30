@@ -1,12 +1,8 @@
 import 'package:audio_session/audio_session.dart';
-import 'package:just_audio/just_audio.dart' show AudioPlayer;
 
-Future<void> initAudioSession(AudioPlayer player) async {
+// La pause au débranchement du casque (becomingNoisy) est déjà gérée par
+// just_audio : `AudioPlayer` est construit avec `handleInterruptions` à true.
+Future<void> initAudioSession() async {
   final session = await AudioSession.instance;
   await session.configure(const AudioSessionConfiguration.music());
-
-  // Pause quand le casque est retiré
-  session.becomingNoisyEventStream.listen((_) {
-    player.pause();
-  });
 }

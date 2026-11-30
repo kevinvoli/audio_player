@@ -26,6 +26,7 @@ class PlayListPage extends StatefulWidget {
 class PlayListPageState extends State<PlayListPage> {
   final audioService = PlayerService();
   final _searchController = TextEditingController();
+  final _queueIndex = QueueIndexCache();
   bool _isLoading = false;
   bool _isSearching = false;
   bool _favoritesOnly = false;
@@ -107,7 +108,8 @@ class PlayListPageState extends State<PlayListPage> {
   }
 
   Future<void> _removeSong(Song song) async {
-    final index = audioService.queue.value.indexOf(song);
+    final queue = audioService.queue.value;
+    final index = indexInQueue(queue, _queueIndex.of(queue), song);
     if (index == -1) return;
     await audioService.removeAt(index);
     if (!mounted) return;
@@ -131,6 +133,7 @@ class PlayListPageState extends State<PlayListPage> {
         queue: queue,
         tapped: song,
         sortMode: _sortMode,
+        queueIndex: _queueIndex.of(queue),
       )) {
         case SeekTo(:final queueIndex):
           await audioService.seekToIndex(queueIndex);

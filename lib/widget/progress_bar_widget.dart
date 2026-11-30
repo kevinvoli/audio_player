@@ -4,16 +4,33 @@ import 'package:audio_player/services/player_service.dart';
 import 'package:audio_player/utils/formatters.dart';
 import 'package:audio_player/utils/playback_logic.dart';
 
-class ProgressBar extends StatefulWidget {
+class ProgressBar extends StatelessWidget {
   final audioService = PlayerService();
 
   ProgressBar({super.key});
 
   @override
-  State<ProgressBar> createState() => _ProgressBarState();
+  Widget build(BuildContext context) {
+    return Column(
+      children: [
+        _PositionSlider(audioService: audioService),
+        _LoopButtons(audioService: audioService),
+      ],
+    );
+  }
 }
 
-class _ProgressBarState extends State<ProgressBar> {
+/// Seul abonné à `positionStream` : slider, marqueurs A-B et temps.
+class _PositionSlider extends StatefulWidget {
+  final PlayerService audioService;
+
+  const _PositionSlider({required this.audioService});
+
+  @override
+  State<_PositionSlider> createState() => _PositionSliderState();
+}
+
+class _PositionSliderState extends State<_PositionSlider> {
   static const _overlayRadius = 14.0;
   static const _markerWidth = 2.0;
 
@@ -105,8 +122,6 @@ class _ProgressBarState extends State<ProgressBar> {
                 ),
               ],
             ),
-            // --- BOUTONS LOOP ---
-            loopButton(position),
           ],
         );
       },
@@ -124,28 +139,37 @@ class _ProgressBarState extends State<ProgressBar> {
     );
     if (mounted) setState(() => _dragValue = null);
   }
+}
 
-  Widget loopButton(Duration position) {
-    final abLoop = widget.audioService.abLoop;
+/// Non abonnés à la position : elle est lue au moment de l'appui.
+class _LoopButtons extends StatelessWidget {
+  final PlayerService audioService;
+
+  const _LoopButtons({required this.audioService});
+
+  @override
+  Widget build(BuildContext context) {
+    final abLoop = audioService.abLoop;
+    final player = audioService.player;
     return Row(
       mainAxisAlignment: MainAxisAlignment.center,
       children: [
         IconButton(
-          onPressed: () => abLoop.setStart(position),
-          icon: Icon(
+          onPressed: () => abLoop.setStart(player.position),
+          icon: const Icon(
             Icons.playlist_add_check_circle,
             color: Colors.greenAccent,
           ),
         ),
         const SizedBox(width: 10),
         IconButton(
-          onPressed: () => abLoop.setEnd(position),
-          icon: Icon(Icons.playlist_add_circle, color: Colors.redAccent),
+          onPressed: () => abLoop.setEnd(player.position),
+          icon: const Icon(Icons.playlist_add_circle, color: Colors.redAccent),
         ),
         const SizedBox(width: 10),
         IconButton(
           onPressed: abLoop.clear,
-          icon: Icon(Icons.restart_alt, color: Colors.grey),
+          icon: const Icon(Icons.restart_alt, color: Colors.grey),
         ),
       ],
     );

@@ -195,6 +195,30 @@ void main() {
       expect(songs.map((s) => s.path), [good.path]);
     });
 
+    test('lot volumineux : ordre des chemins conservé', () async {
+      final files = [
+        for (var i = 0; i < 40; i++) await wav('t$i.wav', title: 'T$i'),
+      ];
+
+      final songs = await SongLoader.fromPaths([
+        for (final f in files.reversed) f.path,
+      ]);
+
+      expect(songs.map((s) => s.title), [for (var i = 39; i >= 0; i--) 'T$i']);
+    });
+
+    test('fichier avec pochette : métadonnées lues sans la pochette', () async {
+      final file = await writeBytes(
+        dir,
+        'cover.mp3',
+        buildMp3(title: 'Avec pochette', picture: List.filled(2048, 7)),
+      );
+
+      final song = (await SongLoader.fromPaths([file.path])).single;
+
+      expect(song.title, 'Avec pochette');
+    });
+
     test('chemin désignant un dossier : ignoré', () async {
       final sub = await Directory(p.join(dir.path, 'dossier.mp3')).create();
       expect(await SongLoader.fromPaths([sub.path]), isEmpty);

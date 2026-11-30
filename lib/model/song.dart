@@ -10,7 +10,6 @@ class Song {
   final int? year;
   final int? trackNumber;
   final int? durationMs;
-  final Picture? picture;
   final String path;
   final List<LrcLine>? lyrics;
 
@@ -23,7 +22,6 @@ class Song {
     this.year,
     this.trackNumber,
     this.durationMs,
-    this.picture,
     this.lyrics,
   });
 
@@ -41,7 +39,6 @@ class Song {
       year: meta.year?.year,
       trackNumber: meta.trackNumber,
       durationMs: meta.duration?.inMilliseconds,
-      picture: meta.pictures.isNotEmpty ? meta.pictures.first : null,
       lyrics: lyrics,
     );
   }

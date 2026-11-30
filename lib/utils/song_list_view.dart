@@ -59,6 +59,40 @@ bool sameSongOrder(List<Song> displayed, List<Song> queue) {
   return true;
 }
 
+/// Chemin vers le premier index de [queue] : une file peut porter deux fois le
+/// même chemin (session restaurée), seule la première occurrence est indexée.
+Map<String, int> queueIndexByPath(List<Song> queue) {
+  final table = <String, int>{};
+  for (var i = 0; i < queue.length; i++) {
+    table.putIfAbsent(queue[i].path, () => i);
+  }
+  return table;
+}
+
+/// Index de l'instance [song] dans [queue], -1 si absente. Lecture directe dans
+/// [table] ; le parcours linéaire ne sert que si le chemin est dupliqué et que
+/// [song] n'en est pas la première occurrence.
+int indexInQueue(List<Song> queue, Map<String, int> table, Song song) {
+  final index = table[song.path];
+  if (index == null) return -1;
+  return identical(queue[index], song) ? index : queue.indexOf(song);
+}
+
+/// Mémoïse [queueIndexByPath] par identité : la file du service est une liste
+/// non modifiable neuve à chaque changement.
+class QueueIndexCache {
+  List<Song>? _queue;
+  Map<String, int> _table = const {};
+
+  Map<String, int> of(List<Song> queue) {
+    if (!identical(queue, _queue)) {
+      _table = queueIndexByPath(queue);
+      _queue = queue;
+    }
+    return _table;
+  }
+}
+
 sealed class PlayAction {
   const PlayAction();
 }
@@ -78,13 +112,19 @@ class LoadOrdered extends PlayAction {
 
 /// Décide l'action d'un appui sur [tapped] : la file complète est conservée,
 /// seul le tri est répercuté. Les filtres (favoris, recherche) n'agissent que
-/// sur l'affichage.
+/// sur l'affichage. [queueIndex] (voir [QueueIndexCache]) évite de recalculer
+/// la table de [queue].
 PlayAction resolvePlayAction({
   required List<Song> queue,
   required Song tapped,
   required SortMode sortMode,
+  Map<String, int>? queueIndex,
 }) {
   final ordered = filterAndSortSongs(queue, sortMode: sortMode);
-  if (sameSongOrder(ordered, queue)) return SeekTo(queue.indexOf(tapped));
+  if (sameSongOrder(ordered, queue)) {
+    return SeekTo(
+      indexInQueue(queue, queueIndex ?? queueIndexByPath(queue), tapped),
+    );
+  }
   return LoadOrdered(ordered, ordered.indexOf(tapped));
 }

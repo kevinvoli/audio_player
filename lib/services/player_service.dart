@@ -415,7 +415,7 @@ class PlayerService {
 
   Future<void> initSession() async {
     try {
-      await initAudioSession(player);
+      await initAudioSession();
     } on Object catch (e) {
       debugPrint('Session audio indisponible : $e');
     }
