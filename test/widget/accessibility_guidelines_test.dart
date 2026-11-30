@@ -1,5 +1,5 @@
-import 'package:audio_player/pages/home_page.dart';
 import 'package:audio_player/pages/play_list_page.dart';
+import 'package:audio_player/pages/player_screen.dart';
 import 'package:audio_player/theme/app_theme.dart';
 import 'package:audio_player/widget/mini_player_widget.dart';
 import 'package:flutter/material.dart';
@@ -33,12 +33,12 @@ void main() {
 
   for (final MapEntry(key: name, value: theme) in themes.entries) {
     group('thème $name', () {
-      testWidgets('HomePage avec lecteur chargé', (tester) async {
+      testWidgets('PlayerScreen avec lecteur chargé', (tester) async {
         final handle = tester.ensureSemantics();
 
         await h.load(tester, buildSongs(3));
 
-        await pumpApp(tester, const HomePage(), theme: theme);
+        await pumpApp(tester, const PlayerScreen(), theme: theme);
         await settleArtwork(tester);
 
         await expectGuidelines(tester);

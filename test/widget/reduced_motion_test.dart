@@ -1,6 +1,6 @@
 import 'dart:async';
 
-import 'package:audio_player/pages/home_page.dart';
+import 'package:audio_player/pages/player_screen.dart';
 import 'package:audio_player/utils/lrc_parser.dart';
 import 'package:audio_player/widget/common/artwork_thumbnail.dart';
 import 'package:audio_player/widget/player/dominant_color_background.dart';
@@ -141,7 +141,11 @@ void main() {
           home: MediaQuery(
             data: MediaQueryData(disableAnimations: reduce),
             child: Scaffold(
-              body: LyricsView(lyrics: lyrics, positionStream: position.stream),
+              body: LyricsView(
+                lyrics: lyrics,
+                positionStream: position.stream,
+                size: 200,
+              ),
             ),
           ),
         ),
@@ -170,71 +174,52 @@ void main() {
     });
   });
 
-  group('HomePage', () {
+  group('PlayerScreen', () {
     late WidgetHarness h;
 
     setUp(() => h = WidgetHarness(playing: true));
     tearDown(() => h.dispose());
 
-    final artworkRotation = find.ancestor(
-      of: find.byType(ArtworkThumbnail),
-      matching: find.byType(RotationTransition),
-    );
-
-    Future<RotationTransition> pumpHome(
-      WidgetTester tester, {
-      required bool reduce,
-    }) async {
+    Future<void> pumpPlayer(WidgetTester tester, {required bool reduce}) async {
       await h.load(tester, buildSongs(2));
       useSmallScreen(tester);
-      await pumpApp(tester, const HomePage(), disableAnimations: reduce);
+      await pumpApp(tester, const PlayerScreen(), disableAnimations: reduce);
       await settleArtwork(tester);
       await tester.pump(const Duration(seconds: 2));
-      return tester.widget<RotationTransition>(artworkRotation);
     }
 
-    testWidgets('lecture + animations actives : la jaquette tourne', (
+    Duration switcherDuration(WidgetTester tester) =>
+        tester.widget<AnimatedSwitcher>(find.byType(AnimatedSwitcher)).duration;
+
+    testWidgets('lecture + animations actives : la jaquette est immobile', (
       tester,
     ) async {
-      final rotation = await pumpHome(tester, reduce: false);
+      await pumpPlayer(tester, reduce: false);
 
-      expect(rotation.turns.value, greaterThan(0));
-    });
-
-    testWidgets('animations désactivées : la jaquette ne tourne pas', (
-      tester,
-    ) async {
-      final rotation = await pumpHome(tester, reduce: true);
-
-      expect(rotation.turns.value, 0);
       expect(
-        tester.widget<AnimatedSwitcher>(find.byType(AnimatedSwitcher)).duration,
-        Duration.zero,
+        find.ancestor(
+          of: find.byType(ArtworkThumbnail),
+          matching: find.byType(RotationTransition),
+        ),
+        findsNothing,
       );
-    });
-
-    testWidgets('la rotation suit le changement de réglage', (tester) async {
-      await pumpHome(tester, reduce: true);
       expect(tester.hasRunningAnimations, isFalse);
-
-      await pumpApp(tester, const HomePage());
-      await tester.pump(const Duration(seconds: 1));
-
-      final rotation = tester.widget<RotationTransition>(artworkRotation);
-      expect(rotation.turns.value, greaterThan(0));
+      expect(switcherDuration(tester), const Duration(milliseconds: 300));
     });
 
-    testWidgets('désactivation en cours de lecture : jaquette remise droite', (
-      tester,
-    ) async {
-      final rotation = await pumpHome(tester, reduce: false);
-      expect(rotation.turns.value, greaterThan(0));
+    testWidgets('animations désactivées : bascule sans fondu', (tester) async {
+      await pumpPlayer(tester, reduce: true);
 
-      await pumpApp(tester, const HomePage(), disableAnimations: true);
-      await tester.pump(const Duration(seconds: 1));
+      expect(switcherDuration(tester), Duration.zero);
+    });
 
-      expect(rotation.turns.value, 0);
-      expect((rotation.turns as AnimationController).isAnimating, isFalse);
+    testWidgets('le fondu suit le changement de réglage', (tester) async {
+      await pumpPlayer(tester, reduce: true);
+
+      await pumpApp(tester, const PlayerScreen());
+      await tester.pump();
+
+      expect(switcherDuration(tester), const Duration(milliseconds: 300));
     });
   });
 }

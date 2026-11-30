@@ -4,7 +4,15 @@ Song buildSong({
   String path = '/musique/a.mp3',
   String? title,
   String? artist,
-}) => Song(path: path, title: title, artist: artist);
+  String? album,
+  int? trackNumber,
+}) => Song(
+  path: path,
+  title: title,
+  artist: artist,
+  album: album,
+  trackNumber: trackNumber,
+);
 
 /// Morceaux `/musique/s0.mp3`, `/musique/s1.mp3`… avec titre `Titre i`.
 List<Song> buildSongs(int count) => List.generate(

@@ -254,6 +254,115 @@ void main() {
     }
   });
 
+  group('byAlbum', () {
+    Song track(String id, {String? album, int? track, String? title}) =>
+        buildSong(
+          path: '/$id.mp3',
+          title: title ?? id,
+          album: album,
+          trackNumber: track,
+        );
+
+    List<String> sorted(List<Song> songs) => pathsOf(
+      filterAndSortSongs(songs, sortMode: SortMode.byAlbum),
+    ).map((p) => p.substring(1, p.length - 4)).toList();
+
+    test('albums par ordre alphabétique, casse ignorée', () {
+      final songs = [
+        track('z', album: 'Zèbre'),
+        track('b', album: 'bleu'),
+        track('a', album: 'Abbey'),
+      ];
+      expect(sorted(songs), ['a', 'b', 'z']);
+    });
+
+    test('albums absents (null, vide ou blanc) en dernier', () {
+      final songs = [
+        track('none'),
+        track('empty', album: ''),
+        track('x', album: 'Zulu'),
+        track('blank', album: '   '),
+        track('a', album: 'Alpha'),
+      ];
+      expect(sorted(songs), ['a', 'x', 'blank', 'empty', 'none']);
+    });
+
+    test('dans un album : numéro de piste, piste inconnue en dernier', () {
+      final songs = [
+        track('t3', album: 'A', track: 3),
+        track('none', album: 'A'),
+        track('t1', album: 'A', track: 1),
+        track('t2', album: 'A', track: 2),
+      ];
+      expect(sorted(songs), ['t1', 't2', 't3', 'none']);
+    });
+
+    test('même album et même piste : titre', () {
+      final songs = [
+        track('b', album: 'A', track: 1, title: 'Beta'),
+        track('a', album: 'A', track: 1, title: 'alpha'),
+      ];
+      expect(sorted(songs), ['a', 'b']);
+    });
+
+    test('sans album : numéro de piste ignoré, tri par titre', () {
+      final songs = [
+        track('b', track: 1, title: 'Beta'),
+        track('a', track: 9, title: 'Alpha'),
+      ];
+      expect(sorted(songs), ['a', 'b']);
+    });
+
+    test("ex-aequo complets : ordre d'origine conservé", () {
+      final songs = [
+        for (var i = 0; i < 50; i++)
+          track('s$i', album: 'A', track: 1, title: 'Même titre'),
+      ];
+      expect(sorted(songs), [for (var i = 0; i < 50; i++) 's$i']);
+    });
+
+    test('idempotent', () {
+      final songs = [
+        track('t2', album: 'B', track: 2),
+        track('t1', album: 'B', track: 1),
+        track('n'),
+        track('a', album: 'A'),
+      ];
+      final once = filterAndSortSongs(songs, sortMode: SortMode.byAlbum);
+      expect(filterAndSortSongs(once, sortMode: SortMode.byAlbum), once);
+    });
+
+    test("resolvePlayAction : file rechargée dans l'ordre des albums", () {
+      final songs = [
+        track('t2', album: 'B', track: 2),
+        track('t1', album: 'B', track: 1),
+        track('a', album: 'A'),
+      ];
+      final action = resolvePlayAction(
+        queue: songs,
+        tapped: songs[0],
+        sortMode: SortMode.byAlbum,
+      );
+      final load = action as LoadOrdered;
+      expect(pathsOf(load.songs), ['/a.mp3', '/t1.mp3', '/t2.mp3']);
+      expect(load.songs[load.initialIndex], songs[0]);
+    });
+
+    test('resolvePlayAction : file déjà dans cet ordre, SeekTo', () {
+      final queue = [
+        track('a', album: 'A'),
+        track('t1', album: 'B', track: 1),
+        track('t2', album: 'B', track: 2),
+      ];
+      final action = resolvePlayAction(
+        queue: queue,
+        tapped: queue[2],
+        sortMode: SortMode.byAlbum,
+      );
+      expect((action as SeekTo).queueIndex, 2);
+    });
+  });
+
   group('sameSongOrder', () {
     test('mêmes instances, même ordre : true', () {
       expect(sameSongOrder([bohemian, aqualung], [bohemian, aqualung]), isTrue);

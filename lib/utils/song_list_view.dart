@@ -1,6 +1,6 @@
 import 'package:audio_player/model/song.dart';
 
-enum SortMode { byDefault, byTitle, byArtist }
+enum SortMode { byDefault, byTitle, byArtist, byAlbum }
 
 List<Song> filterAndSortSongs(
   List<Song> songs, {
@@ -32,8 +32,28 @@ List<Song> filterAndSortSongs(
       list,
       (a, b) => (a.artist ?? '').compareTo(b.artist ?? ''),
     ),
+    SortMode.byAlbum => _stableSorted(list, _compareByAlbum),
     SortMode.byDefault => list,
   };
+}
+
+/// Albums par ordre alphabétique (casse ignorée), morceaux sans album en
+/// dernier. Dans un album : numéro de piste (piste inconnue en dernier), puis
+/// titre. Les morceaux sans album n'ont pas d'ordre de pistes commun : ils ne
+/// sont triés que par titre.
+int _compareByAlbum(Song a, Song b) {
+  final albumA = a.album?.trim() ?? '';
+  final albumB = b.album?.trim() ?? '';
+  if (albumA.isEmpty != albumB.isEmpty) return albumA.isEmpty ? 1 : -1;
+  if (albumA.isNotEmpty) {
+    final byAlbum = albumA.toLowerCase().compareTo(albumB.toLowerCase());
+    if (byAlbum != 0) return byAlbum;
+    final trackA = a.trackNumber;
+    final trackB = b.trackNumber;
+    if ((trackA == null) != (trackB == null)) return trackA == null ? 1 : -1;
+    if (trackA != null && trackA != trackB) return trackA.compareTo(trackB!);
+  }
+  return a.displayTitle.toLowerCase().compareTo(b.displayTitle.toLowerCase());
 }
 
 // `List.sort` n'est pas stable : les ex-aequo sont départagés par l'index d'origine.

@@ -58,9 +58,12 @@ class WidgetHarness extends PlayerHarness {
   }
 }
 
-/// Écran 360x640 à densité 1, remis à zéro en fin de test.
-void useSmallScreen(WidgetTester tester) {
-  tester.view.physicalSize = const Size(360, 640);
+/// Écran 360x640 (640x360 en [landscape]) à densité 1, remis à zéro en fin de
+/// test.
+void useSmallScreen(WidgetTester tester, {bool landscape = false}) {
+  tester.view.physicalSize = landscape
+      ? const Size(640, 360)
+      : const Size(360, 640);
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.reset);
 }

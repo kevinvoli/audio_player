@@ -91,7 +91,8 @@ class _PlaylistDetailPageState extends State<PlaylistDetailPage> {
           ? const EmptyState(
               icon: Icons.music_off,
               title: "Playlist vide",
-              subtitle: "Ajoutez des morceaux depuis\nMa Musique (appui long)",
+              subtitle:
+                  "Ajoutez des morceaux depuis la\nBibliothèque (appui long)",
             )
           : ListView.separated(
               itemCount: _songs.length,

@@ -4,44 +4,26 @@ import 'package:audio_player/services/player_service.dart';
 import 'package:audio_player/theme/app_theme.dart';
 import 'package:audio_player/utils/formatters.dart';
 import 'package:audio_player/utils/playback_logic.dart';
-import 'package:audio_player/widget/common/player_icon_button.dart';
-
-class ProgressBar extends StatelessWidget {
-  final audioService = PlayerService();
-
-  ProgressBar({super.key});
-
-  @override
-  Widget build(BuildContext context) {
-    return Column(
-      children: [
-        _PositionSlider(audioService: audioService),
-        _LoopButtons(audioService: audioService),
-      ],
-    );
-  }
-}
 
 /// Seul abonné à `positionStream` : slider, marqueurs A-B et temps.
-class _PositionSlider extends StatefulWidget {
-  final PlayerService audioService;
-
-  const _PositionSlider({required this.audioService});
+class ProgressBar extends StatefulWidget {
+  const ProgressBar({super.key});
 
   @override
-  State<_PositionSlider> createState() => _PositionSliderState();
+  State<ProgressBar> createState() => _ProgressBarState();
 }
 
-class _PositionSliderState extends State<_PositionSlider> {
+class _ProgressBarState extends State<ProgressBar> {
   static const _overlayRadius = 14.0;
   static const _markerWidth = 2.0;
 
+  final _audioService = PlayerService();
   double? _dragValue;
 
   @override
   Widget build(BuildContext context) {
-    final player = widget.audioService.player;
-    final abLoop = widget.audioService.abLoop;
+    final player = _audioService.player;
+    final abLoop = _audioService.abLoop;
     final scheme = Theme.of(context).colorScheme;
     final loopColors = PlayerColors.of(context);
 
@@ -169,51 +151,7 @@ class _PositionSliderState extends State<_PositionSlider> {
   );
 
   Future<void> _seekTo(double milliseconds) async {
-    await widget.audioService.seek(
-      Duration(milliseconds: milliseconds.round()),
-    );
+    await _audioService.seek(Duration(milliseconds: milliseconds.round()));
     if (mounted) setState(() => _dragValue = null);
-  }
-}
-
-/// Non abonnés à la position : elle est lue au moment de l'appui.
-class _LoopButtons extends StatelessWidget {
-  final PlayerService audioService;
-
-  const _LoopButtons({required this.audioService});
-
-  @override
-  Widget build(BuildContext context) {
-    final abLoop = audioService.abLoop;
-    final player = audioService.player;
-    final loopColors = PlayerColors.of(context);
-    return Row(
-      mainAxisAlignment: MainAxisAlignment.center,
-      children: [
-        PlayerIconButton(
-          icon: Icons.playlist_add_check_circle,
-          tooltip: 'Point A',
-          size: 24,
-          color: loopColors.loopStart,
-          onPressed: () => abLoop.setStart(player.position),
-        ),
-        const SizedBox(width: 10),
-        PlayerIconButton(
-          icon: Icons.playlist_add_circle,
-          tooltip: 'Point B',
-          size: 24,
-          color: loopColors.loopEnd,
-          onPressed: () => abLoop.setEnd(player.position),
-        ),
-        const SizedBox(width: 10),
-        PlayerIconButton(
-          icon: Icons.restart_alt,
-          tooltip: 'Effacer la boucle',
-          size: 24,
-          color: Theme.of(context).colorScheme.onSurfaceVariant,
-          onPressed: abLoop.clear,
-        ),
-      ],
-    );
   }
 }

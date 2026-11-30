@@ -12,7 +12,6 @@ import 'package:audio_player/widget/common/storage_permission_dialog.dart';
 import 'package:audio_player/widget/library/add_to_playlist_sheet.dart';
 import 'package:audio_player/widget/library/library_app_bar.dart';
 import 'package:audio_player/widget/library/library_song_list.dart';
-import 'package:audio_player/widget/player_controls.dart';
 import 'package:flutter/material.dart';
 import 'package:just_audio/just_audio.dart';
 
@@ -32,28 +31,17 @@ class PlayListPageState extends State<PlayListPage> {
   bool _favoritesOnly = false;
   String _searchQuery = '';
   SortMode _sortMode = SortMode.byDefault;
-  Set<String> _favorites = {};
 
   @override
   void initState() {
     super.initState();
-    _loadFavorites();
+    FavoritesService.preload();
   }
 
   @override
   void dispose() {
     _searchController.dispose();
     super.dispose();
-  }
-
-  Future<void> _loadFavorites() async {
-    final favs = await FavoritesService.getAll();
-    if (mounted) setState(() => _favorites = favs);
-  }
-
-  Future<void> _toggleFavorite(String path) async {
-    await FavoritesService.toggle(path);
-    await _loadFavorites();
   }
 
   void _toast(String message, {SnackBarAction? action}) {
@@ -68,6 +56,13 @@ class PlayListPageState extends State<PlayListPage> {
       _searchQuery = '';
       _searchController.clear();
     }
+  });
+
+  void _clearFilters() => setState(() {
+    _isSearching = false;
+    _favoritesOnly = false;
+    _searchQuery = '';
+    _searchController.clear();
   });
 
   Future<void> _importFolder() async {
@@ -149,71 +144,92 @@ class PlayListPageState extends State<PlayListPage> {
     }
   }
 
-  Widget _buildBody(List<Song> songs) {
+  Widget _buildBody(List<Song> songs, Set<String> favorites) {
     final shown = filterAndSortSongs(
       songs,
       query: _searchQuery,
       favoritesOnly: _favoritesOnly,
-      favorites: _favorites,
+      favorites: favorites,
       sortMode: _sortMode,
     );
-    return Column(
-      children: [
-        const PlayerControls(),
-        Expanded(
-          child: shown.isEmpty
-              ? const Center(child: Text("Aucun résultat"))
-              : LibrarySongList(
-                  shown: shown,
-                  favorites: _favorites,
-                  onToggleFavorite: _toggleFavorite,
-                  onTap: (i) => _play(songs, shown[i]),
-                  onLongPress: (song) => showAddToPlaylistSheet(context, song),
-                  onRemove: _removeSong,
-                ),
+    if (shown.isEmpty) {
+      return EmptyState(
+        icon: Icons.search_off,
+        title: "Aucun résultat",
+        subtitle: "Aucun morceau ne correspond à la recherche ou aux filtres",
+        action: FilledButton.tonal(
+          onPressed: _clearFilters,
+          child: const Text("Effacer les filtres"),
         ),
-      ],
+      );
+    }
+    return LibrarySongList(
+      shown: shown,
+      favorites: favorites,
+      onToggleFavorite: FavoritesService.toggle,
+      onTap: (i) => _play(songs, shown[i]),
+      onAddToPlaylist: (song) => showAddToPlaylistSheet(context, song),
+      onRemove: _removeSong,
     );
   }
 
   @override
   Widget build(BuildContext context) {
-    return ListenableBuilder(
-      listenable: audioService.queueState,
-      builder: (context, _) {
-        final songs = audioService.queue.value;
-        final busy = _isLoading || audioService.isRestoring.value;
-        return Scaffold(
-          appBar: LibraryAppBar(
-            count: songs.length,
-            isSearching: _isSearching,
-            searchController: _searchController,
-            onQueryChanged: (v) => setState(() => _searchQuery = v),
-            onToggleSearch: _toggleSearch,
-            favoritesOnly: _favoritesOnly,
-            onToggleFavorites: () =>
-                setState(() => _favoritesOnly = !_favoritesOnly),
-            sortMode: _sortMode,
-            onSortSelected: (mode) => setState(() => _sortMode = mode),
-          ),
-          floatingActionButton: FloatingActionButton(
-            heroTag: 'fab_import',
-            onPressed: busy ? null : _importFolder,
-            tooltip: "Charger un dossier",
-            child: const Icon(Icons.folder_open),
-          ),
-          body: busy
-              ? const Center(child: CircularProgressIndicator())
-              : songs.isEmpty
-              ? const EmptyState(
-                  icon: Icons.folder_open,
-                  title: "Aucun dossier chargé",
-                  subtitle:
-                      "Appuyez sur le bouton ci-dessous\npour sélectionner un dossier audio",
-                )
-              : _buildBody(songs),
-        );
+    // La navigation garde les onglets montés : seule la page visible doit
+    // intercepter Retour.
+    final isVisible = TickerMode.of(context);
+    return PopScope(
+      canPop: !(isVisible && _isSearching),
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop && isVisible && _isSearching) _toggleSearch();
       },
+      child: ListenableBuilder(
+        listenable: Listenable.merge([
+          audioService.queueState,
+          FavoritesService.favorites,
+        ]),
+        builder: (context, _) {
+          final songs = audioService.queue.value;
+          final busy = _isLoading || audioService.isRestoring.value;
+          return Scaffold(
+            appBar: LibraryAppBar(
+              count: songs.length,
+              isSearching: _isSearching,
+              searchController: _searchController,
+              onQueryChanged: (v) => setState(() => _searchQuery = v),
+              onToggleSearch: _toggleSearch,
+              favoritesOnly: _favoritesOnly,
+              onToggleFavorites: () =>
+                  setState(() => _favoritesOnly = !_favoritesOnly),
+              sortMode: _sortMode,
+              onSortSelected: (mode) => setState(() => _sortMode = mode),
+            ),
+            floatingActionButton: songs.isEmpty
+                ? null
+                : FloatingActionButton(
+                    heroTag: 'fab_import',
+                    onPressed: busy ? null : _importFolder,
+                    tooltip: "Charger un dossier",
+                    child: const Icon(Icons.folder_open),
+                  ),
+            body: busy
+                ? const Center(child: CircularProgressIndicator())
+                : songs.isEmpty
+                ? EmptyState(
+                    icon: Icons.folder_open,
+                    title: "Aucun dossier chargé",
+                    subtitle:
+                        "Sélectionnez un dossier contenant vos fichiers audio",
+                    action: FilledButton.icon(
+                      onPressed: _importFolder,
+                      icon: const Icon(Icons.folder_open),
+                      label: const Text("Choisir un dossier"),
+                    ),
+                  )
+                : _buildBody(songs, FavoritesService.favorites.value),
+          );
+        },
+      ),
     );
   }
 }

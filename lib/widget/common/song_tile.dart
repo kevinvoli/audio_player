@@ -39,7 +39,7 @@ class SongTile extends StatelessWidget {
         ),
       ),
       subtitle: Text(
-        song.artist ?? '',
+        song.displayArtist,
         maxLines: 1,
         overflow: TextOverflow.ellipsis,
       ),

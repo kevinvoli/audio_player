@@ -13,6 +13,8 @@ class TrackInfo extends StatelessWidget {
       children: [
         Text(
           song.displayTitle,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
           textAlign: TextAlign.center,
           style: TextStyle(
             fontSize: 22,
@@ -22,7 +24,10 @@ class TrackInfo extends StatelessWidget {
         ),
         const SizedBox(height: 4),
         Text(
-          song.artist ?? 'Artiste inconnu',
+          song.displayArtist,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          textAlign: TextAlign.center,
           style: TextStyle(fontSize: 15, color: scheme.onSurfaceVariant),
         ),
       ],

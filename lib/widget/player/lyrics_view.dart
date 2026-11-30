@@ -19,44 +19,18 @@ int lyricIndexAt(Duration position, List<LrcLine> lyrics) {
   return result;
 }
 
-class LyricsHint extends StatelessWidget {
-  final bool showingLyrics;
-
-  const LyricsHint({super.key, required this.showingLyrics});
-
-  @override
-  Widget build(BuildContext context) {
-    final color = Theme.of(context).colorScheme.onSurfaceVariant;
-    return Row(
-      mainAxisAlignment: MainAxisAlignment.center,
-      children: [
-        ExcludeSemantics(
-          child: Icon(
-            showingLyrics ? Icons.image : Icons.lyrics_outlined,
-            size: 14,
-            color: color,
-          ),
-        ),
-        const SizedBox(width: 4),
-        Text(
-          showingLyrics
-              ? "Taper pour voir la pochette"
-              : "Taper pour voir les paroles",
-          style: TextStyle(fontSize: 12, color: color),
-        ),
-      ],
-    );
-  }
-}
-
 class LyricsView extends StatefulWidget {
   final List<LrcLine> lyrics;
   final Stream<Duration> positionStream;
+
+  /// Côté du carré occupé, en dp.
+  final double size;
 
   const LyricsView({
     super.key,
     required this.lyrics,
     required this.positionStream,
+    required this.size,
   });
 
   @override
@@ -65,7 +39,6 @@ class LyricsView extends StatefulWidget {
 
 class _LyricsViewState extends State<LyricsView> {
   static const _itemHeight = 40.0;
-  static const _viewHeight = 200.0;
 
   final ScrollController _scroll = ScrollController();
   late final StreamSubscription<Duration> _sub;
@@ -100,7 +73,7 @@ class _LyricsViewState extends State<LyricsView> {
 
   void _scrollTo(int index) {
     if (!_scroll.hasClients || index < 0) return;
-    final target = (index * _itemHeight - (_viewHeight - _itemHeight) / 2)
+    final target = (index * _itemHeight - (widget.size - _itemHeight) / 2)
         .clamp(0.0, _scroll.position.maxScrollExtent);
     if (_disableAnimations) {
       _scroll.jumpTo(target);
@@ -118,8 +91,8 @@ class _LyricsViewState extends State<LyricsView> {
     final lyrics = widget.lyrics;
     final scheme = Theme.of(context).colorScheme;
     return SizedBox(
-      width: _viewHeight,
-      height: _viewHeight,
+      width: widget.size,
+      height: widget.size,
       child: ClipRRect(
         borderRadius: BorderRadius.circular(12),
         child: ColoredBox(

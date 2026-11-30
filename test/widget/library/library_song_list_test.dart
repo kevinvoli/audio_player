@@ -39,6 +39,8 @@ void main() {
     WidgetTester tester, {
     List<Song>? shown,
     ValueChanged<Song>? onRemove,
+    ValueChanged<Song>? onAddToPlaylist,
+    ValueChanged<String>? onToggleFavorite,
     double textScale = 1,
     int currentIndex = 1,
   }) async {
@@ -56,9 +58,9 @@ void main() {
                 service: h.service,
                 shown: visible,
                 favorites: const {},
-                onToggleFavorite: (_) {},
+                onToggleFavorite: (path) => onToggleFavorite?.call(path),
                 onTap: (_) {},
-                onLongPress: (_) {},
+                onAddToPlaylist: (song) => onAddToPlaylist?.call(song),
                 onRemove: (song) {
                   onRemove?.call(song);
                   setState(() => visible.remove(song));
@@ -135,5 +137,73 @@ void main() {
     expect(removed, [songs.first]);
     expect(find.text('Titre 0'), findsNothing);
     expect(find.text('Titre 1'), findsOneWidget);
+  });
+
+  group('menu « ⋮ » de ligne', () {
+    Future<void> choose(WidgetTester tester, int row, String label) async {
+      await tester.tap(find.byTooltip('Options de « Titre $row »'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(label));
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('« Ajouter à une playlist » reçoit le morceau de la ligne', (
+      tester,
+    ) async {
+      final added = <Song>[];
+      await pumpList(tester, onAddToPlaylist: added.add);
+
+      await choose(tester, 2, 'Ajouter à une playlist');
+
+      expect(added, [songs[2]]);
+    });
+
+    testWidgets('l’appui long reste disponible', (tester) async {
+      final added = <Song>[];
+      await pumpList(tester, onAddToPlaylist: added.add);
+
+      await tester.longPress(find.text('Titre 3'));
+      await tester.pumpAndSettle();
+
+      expect(added, [songs[3]]);
+    });
+
+    testWidgets('« Ajouter aux favoris » reçoit le chemin du morceau', (
+      tester,
+    ) async {
+      final toggled = <String>[];
+      await pumpList(tester, onToggleFavorite: toggled.add);
+
+      await choose(tester, 4, 'Ajouter aux favoris');
+
+      expect(toggled, [songs[4].path]);
+    });
+
+    testWidgets('« Retirer » appelle onRemove et retire la ligne', (
+      tester,
+    ) async {
+      final removed = <Song>[];
+      await pumpList(tester, onRemove: removed.add);
+
+      await choose(tester, 0, 'Retirer');
+
+      expect(removed, [songs.first]);
+      expect(find.text('Titre 0'), findsNothing);
+      expect(find.text('Titre 1'), findsOneWidget);
+    });
+
+    for (final scale in [1.0, 2.0]) {
+      testWidgets('cible de 48 dp et pas de débordement (texte x$scale)', (
+        tester,
+      ) async {
+        await pumpList(tester, textScale: scale);
+
+        expect(
+          tester.getSize(find.byTooltip('Options de « Titre 0 »')),
+          const Size(48, 48),
+        );
+        expect(tester.takeException(), isNull);
+      });
+    }
   });
 }

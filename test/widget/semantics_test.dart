@@ -1,4 +1,4 @@
-import 'package:audio_player/pages/home_page.dart';
+import 'package:audio_player/pages/player_screen.dart';
 import 'package:audio_player/widget/common/artwork_thumbnail.dart';
 import 'package:audio_player/widget/library/song_row_trailing.dart';
 import 'package:audio_player/widget/mini_player_widget.dart';
@@ -167,7 +167,7 @@ void main() {
   group('barre de position', () {
     testWidgets('le curseur annonce « 1:23 sur 3:45 »', (tester) async {
       final handle = tester.ensureSemantics();
-      await pumpApp(tester, Scaffold(body: ProgressBar()));
+      await pumpApp(tester, const Scaffold(body: ProgressBar()));
       await tester.pump();
 
       expect(dataOf(tester, find.byType(Slider)).value, '1:23 sur 3:45');
@@ -182,32 +182,10 @@ void main() {
       when(() => h.player.positionStream).thenAnswer(
         (_) => Stream.value(const Duration(hours: 1, minutes: 2, seconds: 5)),
       );
-      await pumpApp(tester, Scaffold(body: ProgressBar()));
+      await pumpApp(tester, const Scaffold(body: ProgressBar()));
       await tester.pump();
 
       expect(dataOf(tester, find.byType(Slider)).value, '1:02:05 sur 2:30:00');
-      handle.dispose();
-    });
-
-    testWidgets('boutons de boucle : trois cibles nommées', (tester) async {
-      final handle = tester.ensureSemantics();
-      await pumpApp(tester, Scaffold(body: ProgressBar()));
-      await tester.pump();
-
-      for (final tooltip in ['Point A', 'Point B', 'Effacer la boucle']) {
-        expect(
-          tester.getSemantics(find.byTooltip(tooltip)),
-          matchesSemantics(
-            isButton: true,
-            isEnabled: true,
-            isFocusable: true,
-            hasEnabledState: true,
-            hasTapAction: true,
-            hasFocusAction: true,
-            tooltip: tooltip,
-          ),
-        );
-      }
       handle.dispose();
     });
 
@@ -215,7 +193,7 @@ void main() {
       tester,
     ) async {
       final handle = tester.ensureSemantics();
-      await pumpApp(tester, Scaffold(body: ProgressBar()));
+      await pumpApp(tester, const Scaffold(body: ProgressBar()));
       await tester.pump();
       final loop = h.service.abLoop;
       loop.setStart(const Duration(seconds: 10));
@@ -241,7 +219,7 @@ void main() {
         ).thenAnswer((_) => Stream.value(enabled));
         await pumpApp(
           tester,
-          Scaffold(body: ShuffleRepeatWidget(key: ValueKey(enabled))),
+          Scaffold(body: ShuffleButton(key: ValueKey(enabled))),
         );
         await tester.pump();
 
@@ -278,7 +256,7 @@ void main() {
         ).thenAnswer((_) => Stream.value(mode));
         await pumpApp(
           tester,
-          Scaffold(body: ShuffleRepeatWidget(key: ValueKey(mode))),
+          Scaffold(body: RepeatButton(key: ValueKey(mode))),
         );
         await tester.pump();
 
@@ -288,7 +266,10 @@ void main() {
     });
 
     testWidgets('les boutons déclenchent le service', (tester) async {
-      await pumpApp(tester, const Scaffold(body: ShuffleRepeatWidget()));
+      await pumpApp(
+        tester,
+        const Scaffold(body: Row(children: [ShuffleButton(), RepeatButton()])),
+      );
       await tester.pump();
 
       await tester.tap(find.byTooltip('Lecture aléatoire'));
@@ -364,26 +345,22 @@ void main() {
     });
   });
 
-  testWidgets('Home : la grande jaquette est nommée « Pochette : <titre> »', (
-    tester,
-  ) async {
-    final handle = tester.ensureSemantics();
-    await h.load(tester, buildSongs(2));
-    useSmallScreen(tester);
-    await pumpApp(tester, const HomePage());
-    await settleArtwork(tester);
+  testWidgets(
+    'lecteur : la grande jaquette est nommée « Pochette : <titre> »',
+    (tester) async {
+      final handle = tester.ensureSemantics();
+      await h.load(tester, buildSongs(2));
+      useSmallScreen(tester);
+      await pumpApp(tester, const PlayerScreen());
+      await settleArtwork(tester);
 
-    expect(
-      tester.getSemantics(find.bySemanticsLabel('Pochette : Titre 0')),
-      matchesSemantics(
-        label: 'Pochette : Titre 0',
-        isImage: true,
-        hasScrollLeftAction: true,
-        hasScrollRightAction: true,
-      ),
-    );
-    handle.dispose();
-  });
+      expect(
+        tester.getSemantics(find.bySemanticsLabel('Pochette : Titre 0')),
+        matchesSemantics(label: 'Pochette : Titre 0', isImage: true),
+      );
+      handle.dispose();
+    },
+  );
 
   group('ArtworkThumbnail', () {
     Future<List<String>> labelsOf(

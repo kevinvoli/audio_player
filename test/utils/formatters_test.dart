@@ -1,3 +1,4 @@
+import 'package:audio_player/model/ab_loop.dart';
 import 'package:audio_player/utils/formatters.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -106,6 +107,38 @@ void main() {
       expect(pluralWord(1, 'chargé'), 'chargé');
       expect(pluralWord(4, 'chargé'), 'chargés');
       expect(pluralWord(4, 'morceau', 'morceaux'), 'morceaux');
+    });
+  });
+
+  group('formatSpeed', () {
+    test('virgule décimale et signe ×', () {
+      expect(formatSpeed(0.5), '0,5×');
+      expect(formatSpeed(0.75), '0,75×');
+      expect(formatSpeed(1.0), '1×');
+      expect(formatSpeed(1.25), '1,25×');
+      expect(formatSpeed(1.5), '1,5×');
+      expect(formatSpeed(2.0), '2×');
+    });
+  });
+
+  group('formatAbLoop', () {
+    test('sans boucle', () {
+      expect(formatAbLoop(null), 'Aucune boucle');
+    });
+
+    test('point A seul : B non posé', () {
+      const loop = AbLoop(start: Duration(minutes: 1, seconds: 23));
+
+      expect(formatAbLoop(loop), 'A 01:23 – B non posé');
+    });
+
+    test('A et B', () {
+      const loop = AbLoop(
+        start: Duration(minutes: 1, seconds: 23),
+        end: Duration(minutes: 2, seconds: 10),
+      );
+
+      expect(formatAbLoop(loop), 'A 01:23 – B 02:10');
     });
   });
 }

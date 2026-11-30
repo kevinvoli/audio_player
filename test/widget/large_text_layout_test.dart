@@ -1,6 +1,6 @@
 import 'package:audio_player/pages/equalizer_page.dart';
-import 'package:audio_player/pages/home_page.dart';
 import 'package:audio_player/pages/play_list_page.dart';
+import 'package:audio_player/pages/player_screen.dart';
 import 'package:audio_player/services/equalizer_service.dart';
 import 'package:audio_player/widget/mini_player_widget.dart';
 import 'package:flutter/material.dart';
@@ -31,16 +31,9 @@ void main() {
     await settleArtwork(tester);
   }
 
-  testWidgets('Home vide : aucun débordement', (tester) async {
-    await pumpLarge(tester, const HomePage());
-
-    expect(find.text('Aucune musique chargée'), findsOneWidget);
-    expect(tester.takeException(), isNull);
-  });
-
-  testWidgets('Home avec lecteur chargé : aucun débordement', (tester) async {
+  testWidgets('lecteur portrait : aucun débordement', (tester) async {
     await h.load(tester, buildSongs(3));
-    await pumpLarge(tester, const HomePage());
+    await pumpLarge(tester, const PlayerScreen());
 
     expect(find.text('Titre 0'), findsOneWidget);
     expect(tester.takeException(), isNull);

@@ -3,6 +3,8 @@ import 'package:audio_player/utils/lrc_parser.dart';
 import 'package:path/path.dart' as p;
 
 class Song {
+  static const unknownArtist = 'Artiste inconnu';
+
   final String? title;
   final String? artist;
   final String? album;
@@ -50,6 +52,13 @@ class Song {
     if (value == null || value.trim().isEmpty) {
       return p.basenameWithoutExtension(path);
     }
+    return value;
+  }
+
+  /// Artiste à afficher : « Artiste inconnu » si absent ou blanc.
+  String get displayArtist {
+    final value = artist;
+    if (value == null || value.trim().isEmpty) return unknownArtist;
     return value;
   }
 

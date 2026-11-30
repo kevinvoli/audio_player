@@ -6,6 +6,7 @@ import 'package:audio_player/utils/formatters.dart';
 import 'package:audio_player/widget/common/empty_state.dart';
 import 'package:audio_player/widget/common/name_prompt_dialog.dart';
 import 'package:audio_player/widget/common/playback_error.dart';
+import 'package:audio_player/widget/common/theme_menu_button.dart';
 import 'package:flutter/material.dart';
 import 'package:just_audio/just_audio.dart';
 
@@ -112,6 +113,7 @@ class _PlaylistsPageState extends State<PlaylistsPage> {
       appBar: AppBar(
         backgroundColor: Theme.of(context).colorScheme.inversePrimary,
         title: Text(pluralize(_playlists.length, 'playlist')),
+        actions: const [ThemeMenuButton()],
       ),
       floatingActionButton: FloatingActionButton(
         heroTag: 'fab_new_playlist',

@@ -1,6 +1,7 @@
 import 'package:audio_player/utils/formatters.dart';
 import 'package:audio_player/utils/song_list_view.dart';
 import 'package:audio_player/widget/common/player_icon_button.dart';
+import 'package:audio_player/widget/common/theme_menu_button.dart';
 import 'package:audio_player/widget/library/sort_menu_button.dart';
 import 'package:flutter/material.dart';
 
@@ -47,7 +48,7 @@ class LibraryAppBar extends StatelessWidget implements PreferredSizeWidget {
             )
           : Text(
               count == 0
-                  ? "Ma Playlist"
+                  ? "Bibliothèque"
                   : pluralize(count, 'morceau', 'morceaux'),
             ),
       actions: [
@@ -68,6 +69,7 @@ class LibraryAppBar extends StatelessWidget implements PreferredSizeWidget {
           ),
           SortMenuButton(value: sortMode, onSelected: onSortSelected),
         ],
+        const ThemeMenuButton(),
       ],
     );
   }

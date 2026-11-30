@@ -14,7 +14,7 @@ class LibrarySongList extends StatefulWidget {
   final Set<String> favorites;
   final ValueChanged<String> onToggleFavorite;
   final ValueChanged<int> onTap;
-  final ValueChanged<Song> onLongPress;
+  final ValueChanged<Song> onAddToPlaylist;
   final ValueChanged<Song> onRemove;
   final PlayerService? service;
 
@@ -24,7 +24,7 @@ class LibrarySongList extends StatefulWidget {
     required this.favorites,
     required this.onToggleFavorite,
     required this.onTap,
-    required this.onLongPress,
+    required this.onAddToPlaylist,
     required this.onRemove,
     this.service,
   });
@@ -94,9 +94,12 @@ class _LibrarySongListState extends State<LibrarySongList> {
                             widget.onToggleFavorite(song.path),
                         isCurrent: isCurrent,
                         isPlaying: playing,
+                        songTitle: song.displayTitle,
+                        onAddToPlaylist: () => widget.onAddToPlaylist(song),
+                        onRemove: () => widget.onRemove(song),
                       ),
                       onTap: () => widget.onTap(i),
-                      onLongPress: () => widget.onLongPress(song),
+                      onLongPress: () => widget.onAddToPlaylist(song),
                     ),
                   ),
                 ),

@@ -2,6 +2,27 @@ import 'package:audio_player/model/song.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
+  group('Song.displayArtist', () {
+    test('artiste renseigné : conservé', () {
+      expect(Song(path: '/a.mp3', artist: 'Queen').displayArtist, 'Queen');
+    });
+
+    test('artiste null : Artiste inconnu', () {
+      expect(Song(path: '/a.mp3').displayArtist, 'Artiste inconnu');
+    });
+
+    test('artiste vide : Artiste inconnu', () {
+      expect(Song(path: '/a.mp3', artist: '').displayArtist, 'Artiste inconnu');
+    });
+
+    test('artiste blanc : Artiste inconnu', () {
+      expect(
+        Song(path: '/a.mp3', artist: '   ').displayArtist,
+        'Artiste inconnu',
+      );
+    });
+  });
+
   group('Song.displayTitle', () {
     test('titre renseigné : conservé tel quel', () {
       expect(

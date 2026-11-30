@@ -1,6 +1,9 @@
-import 'package:audio_player/widget/common/player_icon_button.dart';
+import 'package:audio_player/widget/common/favorite_icon_button.dart';
+import 'package:audio_player/widget/common/menu_icon_button.dart';
 import 'package:audio_player/widget/pulsing_bars_widget.dart';
 import 'package:flutter/material.dart';
+
+enum _RowAction { addToPlaylist, toggleFavorite, remove }
 
 class SongRowTrailing extends StatelessWidget {
   final bool isFavorite;
@@ -8,30 +11,67 @@ class SongRowTrailing extends StatelessWidget {
   final bool isCurrent;
   final bool isPlaying;
 
+  /// Le menu « ⋮ » n'apparaît que si l'une de ces actions est fournie : c'est
+  /// l'alternative accessible au glissement et à l'appui long.
+  final VoidCallback? onAddToPlaylist;
+  final VoidCallback? onRemove;
+
+  /// Titre du morceau, pour nommer le menu (« Options de » suivi du titre).
+  final String? songTitle;
+
   const SongRowTrailing({
     super.key,
     required this.isFavorite,
     required this.onToggleFavorite,
     required this.isCurrent,
     required this.isPlaying,
+    this.onAddToPlaylist,
+    this.onRemove,
+    this.songTitle,
   });
+
+  void _onSelected(_RowAction action) => switch (action) {
+    _RowAction.addToPlaylist => onAddToPlaylist?.call(),
+    _RowAction.toggleFavorite => onToggleFavorite(),
+    _RowAction.remove => onRemove?.call(),
+  };
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    final primary = scheme.primary;
+    final primary = Theme.of(context).colorScheme.primary;
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
-        PlayerIconButton(
-          icon: isFavorite ? Icons.favorite : Icons.favorite_border,
-          tooltip: 'Favori',
-          toggled: isFavorite,
-          size: 20,
-          compact: true,
-          color: isFavorite ? primary : scheme.onSurfaceVariant,
+        FavoriteIconButton(
+          isFavorite: isFavorite,
           onPressed: onToggleFavorite,
+          compact: true,
         ),
+        if (onAddToPlaylist != null || onRemove != null)
+          MenuIconButton<_RowAction>(
+            tooltip: songTitle == null
+                ? 'Options du morceau'
+                : 'Options de « $songTitle »',
+            onSelected: _onSelected,
+            itemBuilder: (_) => [
+              if (onAddToPlaylist != null)
+                const PopupMenuItem(
+                  value: _RowAction.addToPlaylist,
+                  child: Text('Ajouter à une playlist'),
+                ),
+              PopupMenuItem(
+                value: _RowAction.toggleFavorite,
+                child: Text(
+                  isFavorite ? 'Retirer des favoris' : 'Ajouter aux favoris',
+                ),
+              ),
+              if (onRemove != null)
+                const PopupMenuItem(
+                  value: _RowAction.remove,
+                  child: Text('Retirer'),
+                ),
+            ],
+          ),
         ExcludeSemantics(
           child: SizedBox(
             width: 36,

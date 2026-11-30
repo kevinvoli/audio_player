@@ -41,16 +41,16 @@ void main() {
   group('FavoritesService', () {
     test('état initial : vide', () async {
       expect(await FavoritesService.getAll(), isEmpty);
-      expect(await FavoritesService.isFavorite('/a.mp3'), isFalse);
+      expect(await FavoritesService.getAll(), isNot(contains('/a.mp3')));
     });
 
     test('toggle ajoute puis retire', () async {
       await FavoritesService.toggle('/a.mp3');
-      expect(await FavoritesService.isFavorite('/a.mp3'), isTrue);
+      expect(await FavoritesService.getAll(), contains('/a.mp3'));
       expect(await _stored(), ['/a.mp3']);
 
       await FavoritesService.toggle('/a.mp3');
-      expect(await FavoritesService.isFavorite('/a.mp3'), isFalse);
+      expect(await FavoritesService.getAll(), isNot(contains('/a.mp3')));
       expect(await _stored(), isEmpty);
     });
 
@@ -103,7 +103,7 @@ void main() {
         FavoritesService.toggle('/a.mp3'),
       ]);
 
-      expect(await FavoritesService.isFavorite('/a.mp3'), isFalse);
+      expect(await FavoritesService.getAll(), isNot(contains('/a.mp3')));
       expect(await _stored(), isEmpty);
     });
 
@@ -120,13 +120,78 @@ void main() {
 
         store.failWrites = true;
         await FavoritesService.toggle('/new.mp3');
-        expect(await FavoritesService.isFavorite('/new.mp3'), isFalse);
+        expect(await FavoritesService.getAll(), isNot(contains('/new.mp3')));
 
         await FavoritesService.toggle('/keep.mp3');
-        expect(await FavoritesService.isFavorite('/keep.mp3'), isTrue);
+        expect(await FavoritesService.getAll(), contains('/keep.mp3'));
         expect(await FavoritesService.getAll(), {'/keep.mp3'});
       },
     );
+
+    group('favorites (ValueListenable)', () {
+      List<Set<String>> record() {
+        final seen = <Set<String>>[];
+        void listener() => seen.add(Set.of(FavoritesService.favorites.value));
+        FavoritesService.favorites.addListener(listener);
+        addTearDown(() => FavoritesService.favorites.removeListener(listener));
+        return seen;
+      }
+
+      test('vide avant tout chargement', () {
+        expect(FavoritesService.favorites.value, isEmpty);
+      });
+
+      test('publié après le chargement', () async {
+        SharedPreferences.setMockInitialValues({
+          'favorites': ['/x.mp3'],
+        });
+        FavoritesService.resetCache();
+
+        await FavoritesService.getAll();
+
+        expect(FavoritesService.favorites.value, {'/x.mp3'});
+      });
+
+      test('notifie à chaque toggle, ajout puis retrait', () async {
+        await FavoritesService.getAll();
+        final seen = record();
+
+        await FavoritesService.toggle('/a.mp3');
+        await FavoritesService.toggle('/a.mp3');
+
+        expect(seen, [
+          {'/a.mp3'},
+          <String>{},
+        ]);
+      });
+
+      test('la valeur publiée ne peut pas être modifiée', () async {
+        await FavoritesService.toggle('/a.mp3');
+
+        expect(
+          () => FavoritesService.favorites.value.add('/b.mp3'),
+          throwsUnsupportedError,
+        );
+      });
+
+      test("échec d'écriture : le retour en arrière est publié", () async {
+        final store = _FailingStore();
+        SharedPreferencesStorePlatform.instance = store;
+        SharedPreferences.resetStatic();
+        FavoritesService.resetCache();
+        await FavoritesService.toggle('/keep.mp3');
+        final seen = record();
+
+        store.failWrites = true;
+        await FavoritesService.toggle('/new.mp3');
+
+        expect(seen, [
+          {'/keep.mp3', '/new.mp3'},
+          {'/keep.mp3'},
+        ]);
+        expect(FavoritesService.favorites.value, {'/keep.mp3'});
+      });
+    });
 
     test('rechargement après resetCache : relit les préférences', () async {
       await FavoritesService.toggle('/a.mp3');

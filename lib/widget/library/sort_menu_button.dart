@@ -1,4 +1,5 @@
 import 'package:audio_player/utils/song_list_view.dart';
+import 'package:audio_player/widget/common/menu_icon_button.dart';
 import 'package:flutter/material.dart';
 
 class SortMenuButton extends StatelessWidget {
@@ -15,25 +16,21 @@ class SortMenuButton extends StatelessWidget {
     SortMode.byDefault: 'Ordre de chargement',
     SortMode.byTitle: 'Par titre',
     SortMode.byArtist: 'Par artiste',
+    SortMode.byAlbum: 'Par album',
   };
 
   @override
   Widget build(BuildContext context) {
-    return PopupMenuButton<SortMode>(
-      icon: const Icon(Icons.sort),
+    return MenuIconButton<SortMode>(
+      icon: Icons.sort,
       tooltip: 'Trier',
       onSelected: onSelected,
       itemBuilder: (_) => [
         for (final entry in _labels.entries)
-          PopupMenuItem(
+          CheckedMenuItem<SortMode>(
             value: entry.key,
-            child: Row(
-              children: [
-                if (value == entry.key) const Icon(Icons.check, size: 18),
-                const SizedBox(width: 8),
-                Text(entry.value),
-              ],
-            ),
+            label: entry.value,
+            checked: value == entry.key,
           ),
         const PopupMenuDivider(),
         const PopupMenuItem<SortMode>(
