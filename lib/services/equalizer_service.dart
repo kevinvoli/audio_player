@@ -117,6 +117,7 @@ class EqualizerService {
 
   EqualizerSettings get settings => _settings;
   bool get isAttached => _attached;
+  bool get isAndroid => _isAndroid;
 
   Future<void> start() async {
     if (!_isAndroid || _started) return;

@@ -15,6 +15,9 @@ class DominantColorBackground extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
+    final duration = MediaQuery.disableAnimationsOf(context)
+        ? Duration.zero
+        : const Duration(milliseconds: 700);
     return ValueListenableBuilder<Color?>(
       valueListenable: controller,
       child: child,
@@ -22,7 +25,7 @@ class DominantColorBackground extends StatelessWidget {
         final top = artworkGradientTop(scheme, dominant);
         return TweenAnimationBuilder<Color?>(
           tween: ColorTween(end: top),
-          duration: const Duration(milliseconds: 700),
+          duration: duration,
           curve: Curves.easeInOut,
           child: child,
           builder: (_, animated, child) => DecoratedBox(

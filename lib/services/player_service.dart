@@ -21,7 +21,13 @@ class PlayerService {
     requestNotificationPermissionOnce,
     autoSave: true,
   );
-  factory PlayerService() => _instance;
+
+  /// Remplace le singleton dans les tests de widgets ; `_instance` n'est alors
+  /// pas construit (champ statique initialisé à la première lecture).
+  @visibleForTesting
+  static PlayerService? debugOverride;
+
+  factory PlayerService() => debugOverride ?? _instance;
 
   @visibleForTesting
   PlayerService.forTesting({

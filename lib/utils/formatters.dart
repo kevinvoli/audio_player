@@ -1,10 +1,21 @@
-String formatDuration(Duration duration) {
+String _clock(Duration duration, {required bool padMinutes}) {
   final d = duration.isNegative ? Duration.zero : duration;
   String twoDigits(int n) => n.toString().padLeft(2, '0');
-  final minutes = twoDigits(d.inMinutes.remainder(60));
   final seconds = twoDigits(d.inSeconds.remainder(60));
-  return d.inHours > 0 ? '${d.inHours}:$minutes:$seconds' : '$minutes:$seconds';
+  if (d.inHours > 0) {
+    return '${d.inHours}:${twoDigits(d.inMinutes.remainder(60))}:$seconds';
+  }
+  final minutes = padMinutes ? twoDigits(d.inMinutes) : '${d.inMinutes}';
+  return '$minutes:$seconds';
 }
+
+String formatDuration(Duration duration) => _clock(duration, padMinutes: true);
+
+/// Annonce vocale de la position : « 1:23 sur 3:45 » (minutes sans zéro de
+/// tête, « 1:02:05 » au-delà d'une heure).
+String durationSemantics(Duration position, Duration total) =>
+    '${_clock(position, padMinutes: false)} sur '
+    '${_clock(total, padMinutes: false)}';
 
 /// Mot accordé en nombre (pluriel dès 2) ; [plural] vaut `singular + 's'` par
 /// défaut.

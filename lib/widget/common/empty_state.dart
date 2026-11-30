@@ -19,12 +19,14 @@ class EmptyState extends StatelessWidget {
     final scheme = Theme.of(context).colorScheme;
     final color = scheme.onSurface;
     return Center(
-      child: Padding(
+      child: SingleChildScrollView(
         padding: const EdgeInsets.symmetric(horizontal: 24),
         child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
+          mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(icon, size: 80, color: scheme.onSurfaceVariant),
+            ExcludeSemantics(
+              child: Icon(icon, size: 80, color: scheme.onSurfaceVariant),
+            ),
             const SizedBox(height: 20),
             Text(
               title,

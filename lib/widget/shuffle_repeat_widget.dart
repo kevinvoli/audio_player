@@ -1,4 +1,5 @@
 import 'package:audio_player/services/player_service.dart';
+import 'package:audio_player/widget/common/player_icon_button.dart';
 import 'package:flutter/material.dart';
 import 'package:just_audio/just_audio.dart';
 
@@ -19,18 +20,13 @@ class ShuffleRepeatWidget extends StatelessWidget {
           stream: player.shuffleModeEnabledStream,
           builder: (context, snapshot) {
             final shuffleEnabled = snapshot.data ?? false;
-            return IconButton(
+            return PlayerIconButton(
+              icon: Icons.shuffle,
+              tooltip: 'Lecture aléatoire',
+              toggled: shuffleEnabled,
+              size: 28,
+              color: shuffleEnabled ? scheme.primary : scheme.onSurfaceVariant,
               onPressed: audioService.toggleShuffle,
-              icon: Icon(
-                Icons.shuffle,
-                color: shuffleEnabled
-                    ? scheme.primary
-                    : scheme.onSurfaceVariant,
-                size: 28,
-              ),
-              tooltip: shuffleEnabled
-                  ? 'Lecture aléatoire activée'
-                  : 'Lecture aléatoire désactivée',
             );
           },
         ),
@@ -43,24 +39,23 @@ class ShuffleRepeatWidget extends StatelessWidget {
           builder: (context, snapshot) {
             final loopMode = snapshot.data ?? LoopMode.off;
 
-            final (icon, color, tooltip) = switch (loopMode) {
+            final (icon, color, state) = switch (loopMode) {
               LoopMode.off => (
                 Icons.repeat,
                 scheme.onSurfaceVariant,
-                'Répétition désactivée',
+                'désactivée',
               ),
-              LoopMode.all => (Icons.repeat, scheme.primary, 'Répéter tout'),
-              LoopMode.one => (
-                Icons.repeat_one,
-                scheme.primary,
-                'Répéter le morceau',
-              ),
+              LoopMode.all => (Icons.repeat, scheme.primary, 'tout'),
+              LoopMode.one => (Icons.repeat_one, scheme.primary, 'morceau'),
             };
 
-            return IconButton(
+            return PlayerIconButton(
+              icon: icon,
+              tooltip: 'Répétition',
+              semanticValue: state,
+              size: 28,
+              color: color,
               onPressed: audioService.cycleLoopMode,
-              icon: Icon(icon, color: color, size: 28),
-              tooltip: tooltip,
             );
           },
         ),

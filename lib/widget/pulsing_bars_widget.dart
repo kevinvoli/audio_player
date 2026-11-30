@@ -11,19 +11,21 @@ class PulsingBarsWidget extends StatefulWidget {
 
 class _PulsingBarsWidgetState extends State<PulsingBarsWidget>
     with TickerProviderStateMixin {
+  static const _durations = [500, 380, 440];
+  static const _staticLevels = [0.4, 1.0, 0.7];
+
   late final List<AnimationController> _controllers;
   late final List<Animation<double>> _animations;
 
   @override
   void initState() {
     super.initState();
-    final durations = [500, 380, 440];
-    _controllers = durations
+    _controllers = _durations
         .map(
           (ms) => AnimationController(
             duration: Duration(milliseconds: ms),
             vsync: this,
-          )..repeat(reverse: true),
+          ),
         )
         .toList();
     _animations = _controllers
@@ -34,6 +36,22 @@ class _PulsingBarsWidgetState extends State<PulsingBarsWidget>
           ).animate(CurvedAnimation(parent: c, curve: Curves.easeInOut)),
         )
         .toList();
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final reduceMotion = MediaQuery.disableAnimationsOf(context);
+    for (var i = 0; i < _controllers.length; i++) {
+      final controller = _controllers[i];
+      if (reduceMotion) {
+        controller
+          ..stop()
+          ..value = _staticLevels[i];
+      } else if (!controller.isAnimating) {
+        controller.repeat(reverse: true);
+      }
+    }
   }
 
   @override

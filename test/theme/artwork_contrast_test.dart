@@ -79,6 +79,20 @@ void main() {
             greaterThanOrEqualTo(3),
           );
         });
+
+        test('thème $schemeName, $label : minuterie active lisible', () {
+          final background = artworkTextBackground(scheme, dominant);
+          final colors = PlayerColors.fromScheme(scheme);
+
+          expect(
+            contrastRatio(colors.timerActive, background),
+            greaterThanOrEqualTo(3),
+          );
+          expect(
+            contrastRatio(scheme.onSurface, background),
+            greaterThanOrEqualTo(4.5),
+          );
+        });
       }
     }
   });

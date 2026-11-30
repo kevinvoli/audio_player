@@ -12,12 +12,17 @@ class ArtworkThumbnail extends StatefulWidget {
   /// Cache d'octets ; celui de l'application par défaut.
   final ArtworkBytesCache? cache;
 
+  /// Texte alternatif ; sans lui, la pochette est décorative et exclue de la
+  /// sémantique.
+  final String? semanticLabel;
+
   const ArtworkThumbnail({
     super.key,
     this.song,
     this.size = 48,
     this.radius = 4,
     this.cache,
+    this.semanticLabel,
   });
 
   @override
@@ -52,7 +57,8 @@ class _ArtworkThumbnailState extends State<ArtworkThumbnail> {
   @override
   Widget build(BuildContext context) {
     final path = widget.song?.path;
-    return ClipRRect(
+    final label = widget.semanticLabel;
+    final thumbnail = ClipRRect(
       borderRadius: BorderRadius.circular(widget.radius),
       child: FutureBuilder<Uint8List?>(
         // FutureBuilder garde l'ancienne donnée quand le future change : sans
@@ -83,6 +89,14 @@ class _ArtworkThumbnailState extends State<ArtworkThumbnail> {
         },
       ),
     );
+    return label == null
+        ? ExcludeSemantics(child: thumbnail)
+        : Semantics(
+            image: true,
+            label: label,
+            excludeSemantics: true,
+            child: thumbnail,
+          );
   }
 
   Widget _placeholder(BuildContext context) => Container(

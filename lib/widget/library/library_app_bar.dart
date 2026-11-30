@@ -1,5 +1,6 @@
 import 'package:audio_player/utils/formatters.dart';
 import 'package:audio_player/utils/song_list_view.dart';
+import 'package:audio_player/widget/common/player_icon_button.dart';
 import 'package:audio_player/widget/library/sort_menu_button.dart';
 import 'package:flutter/material.dart';
 
@@ -51,19 +52,18 @@ class LibraryAppBar extends StatelessWidget implements PreferredSizeWidget {
             ),
       actions: [
         if (count > 0) ...[
-          IconButton(
-            icon: Icon(
-              favoritesOnly ? Icons.favorite : Icons.favorite_border,
-              color: favoritesOnly
-                  ? Theme.of(context).colorScheme.primary
-                  : null,
-            ),
-            tooltip: favoritesOnly ? "Tous les morceaux" : "Favoris uniquement",
+          PlayerIconButton(
+            icon: favoritesOnly ? Icons.favorite : Icons.favorite_border,
+            tooltip: "Favoris uniquement",
+            toggled: favoritesOnly,
+            size: 24,
+            color: favoritesOnly ? Theme.of(context).colorScheme.primary : null,
             onPressed: onToggleFavorites,
           ),
-          IconButton(
-            icon: Icon(isSearching ? Icons.close : Icons.search),
+          PlayerIconButton(
+            icon: isSearching ? Icons.close : Icons.search,
             tooltip: isSearching ? "Fermer la recherche" : "Rechercher",
+            size: 24,
             onPressed: onToggleSearch,
           ),
           SortMenuButton(value: sortMode, onSelected: onSortSelected),

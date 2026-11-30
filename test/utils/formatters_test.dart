@@ -44,6 +44,46 @@ void main() {
     });
   });
 
+  group('durationSemantics', () {
+    const cases = <String, (Duration, Duration, String)>{
+      'minutes sans zéro de tête': (
+        Duration(minutes: 1, seconds: 23),
+        Duration(minutes: 3, seconds: 45),
+        '1:23 sur 3:45',
+      ),
+      'zéro': (Duration.zero, Duration(seconds: 59), '0:00 sur 0:59'),
+      'dizaines de minutes': (
+        Duration(minutes: 12, seconds: 5),
+        Duration(minutes: 59, seconds: 59),
+        '12:05 sur 59:59',
+      ),
+      'au-delà d\'une heure': (
+        Duration(hours: 1, minutes: 2, seconds: 5),
+        Duration(hours: 2, minutes: 30),
+        '1:02:05 sur 2:30:00',
+      ),
+      'millisecondes tronquées': (
+        Duration(seconds: 1, milliseconds: 999),
+        Duration(seconds: 5),
+        '0:01 sur 0:05',
+      ),
+    };
+
+    for (final entry in cases.entries) {
+      test(entry.key, () {
+        final (position, total, expected) = entry.value;
+        expect(durationSemantics(position, total), expected);
+      });
+    }
+
+    test('durées négatives : 0:00', () {
+      expect(
+        durationSemantics(const Duration(seconds: -5), Duration.zero),
+        '0:00 sur 0:00',
+      );
+    });
+  });
+
   group('pluralize', () {
     test('0 et 1 : singulier', () {
       expect(pluralize(0, 'morceau', 'morceaux'), '0 morceau');

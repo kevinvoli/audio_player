@@ -1,3 +1,4 @@
+import 'package:audio_player/widget/common/player_icon_button.dart';
 import 'package:audio_player/widget/pulsing_bars_widget.dart';
 import 'package:flutter/material.dart';
 
@@ -22,27 +23,27 @@ class SongRowTrailing extends StatelessWidget {
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
-        IconButton(
-          padding: EdgeInsets.zero,
-          constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
-          tooltip: isFavorite ? 'Retirer des favoris' : 'Ajouter aux favoris',
-          icon: Icon(
-            isFavorite ? Icons.favorite : Icons.favorite_border,
-            size: 20,
-            color: isFavorite ? primary : scheme.onSurfaceVariant,
-          ),
+        PlayerIconButton(
+          icon: isFavorite ? Icons.favorite : Icons.favorite_border,
+          tooltip: 'Favori',
+          toggled: isFavorite,
+          size: 20,
+          compact: true,
+          color: isFavorite ? primary : scheme.onSurfaceVariant,
           onPressed: onToggleFavorite,
         ),
-        SizedBox(
-          width: 36,
-          height: 36,
-          child: isCurrent && isPlaying
-              ? Center(child: PulsingBarsWidget(color: primary, size: 28))
-              : Icon(
-                  isCurrent ? Icons.play_circle : Icons.play_arrow_rounded,
-                  size: 36,
-                  color: isCurrent ? primary : null,
-                ),
+        ExcludeSemantics(
+          child: SizedBox(
+            width: 36,
+            height: 36,
+            child: isCurrent && isPlaying
+                ? Center(child: PulsingBarsWidget(color: primary, size: 28))
+                : Icon(
+                    isCurrent ? Icons.play_circle : Icons.play_arrow_rounded,
+                    size: 36,
+                    color: isCurrent ? primary : null,
+                  ),
+          ),
         ),
       ],
     );

@@ -37,7 +37,7 @@ class PlayerControls extends StatelessWidget {
             children: [
               PlayerIconButton(
                 icon: Icons.skip_previous,
-                tooltip: 'Précédent',
+                tooltip: 'Morceau précédent',
                 size: skipSize,
                 compact: compact,
                 onPressed: service.seekToPrevious,
@@ -60,7 +60,7 @@ class PlayerControls extends StatelessWidget {
               ),
               PlayerIconButton(
                 icon: Icons.skip_next,
-                tooltip: 'Suivant',
+                tooltip: 'Morceau suivant',
                 size: skipSize,
                 compact: compact,
                 onPressed: player.hasNext ? service.seekToNext : null,

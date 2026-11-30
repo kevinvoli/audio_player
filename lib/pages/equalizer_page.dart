@@ -1,10 +1,15 @@
 import 'dart:async';
-import 'dart:io';
 import 'package:audio_player/services/equalizer_service.dart';
 import 'package:flutter/material.dart';
 
+String _formatDb(double db) =>
+    '${db >= 0 ? '+' : ''}${db.toStringAsFixed(0)} dB';
+
 class EqualizerPage extends StatefulWidget {
-  const EqualizerPage({super.key});
+  /// Service utilisé ; l'instance de l'application par défaut.
+  final EqualizerService? service;
+
+  const EqualizerPage({super.key, this.service});
 
   @override
   State<EqualizerPage> createState() => _EqualizerPageState();
@@ -13,7 +18,8 @@ class EqualizerPage extends StatefulWidget {
 class _EqualizerPageState extends State<EqualizerPage> {
   List<EqualizerBand> _bands = [];
   List<Map<String, dynamic>> _presets = [];
-  final EqualizerService _service = EqualizerService.instance;
+  late final EqualizerService _service =
+      widget.service ?? EqualizerService.instance;
   int _selectedPreset = -1;
   bool _enabled = false;
   bool _loading = true;
@@ -22,13 +28,11 @@ class _EqualizerPageState extends State<EqualizerPage> {
   @override
   void initState() {
     super.initState();
-    if (Platform.isAndroid) {
+    if (_service.isAndroid) {
       _load();
     } else {
-      setState(() {
-        _loading = false;
-        _error = "Égaliseur disponible sur Android uniquement.";
-      });
+      _loading = false;
+      _error = "Égaliseur disponible sur Android uniquement.";
     }
   }
 
@@ -110,18 +114,6 @@ class _EqualizerPageState extends State<EqualizerPage> {
       appBar: AppBar(
         backgroundColor: Theme.of(context).colorScheme.inversePrimary,
         title: const Text("Égaliseur"),
-        actions: [
-          if (!_loading && _error == null) ...[
-            const Padding(
-              padding: EdgeInsets.only(right: 4),
-              child: Center(
-                child: Text("Actif", style: TextStyle(fontSize: 14)),
-              ),
-            ),
-            Switch(value: _enabled, onChanged: _toggleEnabled),
-            const SizedBox(width: 8),
-          ],
-        ],
       ),
       body: _loading
           ? const Center(child: CircularProgressIndicator())
@@ -133,15 +125,17 @@ class _EqualizerPageState extends State<EqualizerPage> {
 
   Widget _buildError() {
     return Center(
-      child: Padding(
+      child: SingleChildScrollView(
         padding: const EdgeInsets.all(32),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(
-              Icons.equalizer,
-              size: 72,
-              color: Theme.of(context).colorScheme.onSurfaceVariant,
+            ExcludeSemantics(
+              child: Icon(
+                Icons.equalizer,
+                size: 72,
+                color: Theme.of(context).colorScheme.onSurfaceVariant,
+              ),
             ),
             const SizedBox(height: 16),
             Text(
@@ -163,43 +157,57 @@ class _EqualizerPageState extends State<EqualizerPage> {
 
   Widget _buildEqualizer() {
     return SingleChildScrollView(
-      padding: const EdgeInsets.fromLTRB(16, 16, 16, 32),
+      padding: const EdgeInsets.only(bottom: 32),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          if (_presets.isNotEmpty) ...[
-            const Text(
-              "Préréglages",
-              style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
-            ),
-            const SizedBox(height: 8),
-            SizedBox(
-              height: 40,
-              child: ListView.separated(
-                scrollDirection: Axis.horizontal,
-                itemCount: _presets.length,
-                separatorBuilder: (_, _) => const SizedBox(width: 8),
-                itemBuilder: (_, i) => FilterChip(
-                  label: Text(_presets[i]['name'] as String),
-                  selected: _selectedPreset == i,
-                  onSelected: (_) => _applyPreset(i),
-                ),
-              ),
-            ),
-            const SizedBox(height: 24),
-          ],
-          const Text(
-            "Bandes de fréquences",
-            style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
+          SwitchListTile(
+            title: const Text("Égaliseur activé"),
+            value: _enabled,
+            onChanged: _toggleEnabled,
           ),
-          const SizedBox(height: 4),
-          ..._bands.map(_buildBandRow),
-          const SizedBox(height: 20),
-          Center(
-            child: OutlinedButton.icon(
-              icon: const Icon(Icons.restore),
-              label: const Text("Réinitialiser"),
-              onPressed: _enabled ? _resetAll : null,
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                if (_presets.isNotEmpty) ...[
+                  const Text(
+                    "Préréglages",
+                    style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
+                  ),
+                  const SizedBox(height: 8),
+                  SingleChildScrollView(
+                    scrollDirection: Axis.horizontal,
+                    child: Row(
+                      spacing: 8,
+                      children: [
+                        for (var i = 0; i < _presets.length; i++)
+                          FilterChip(
+                            label: Text(_presets[i]['name'] as String),
+                            selected: _selectedPreset == i,
+                            onSelected: (_) => _applyPreset(i),
+                          ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 24),
+                ],
+                const Text(
+                  "Bandes de fréquences",
+                  style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
+                ),
+                const SizedBox(height: 4),
+                ..._bands.map(_buildBandRow),
+                const SizedBox(height: 20),
+                Center(
+                  child: OutlinedButton.icon(
+                    icon: const Icon(Icons.restore),
+                    label: const Text("Réinitialiser"),
+                    onPressed: _enabled ? _resetAll : null,
+                  ),
+                ),
+              ],
             ),
           ),
         ],
@@ -215,29 +223,35 @@ class _EqualizerPageState extends State<EqualizerPage> {
         : levelDb < 0
         ? scheme.tertiary
         : scheme.onSurfaceVariant;
+    final levelLabel = _formatDb(levelDb);
 
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 6),
       child: Row(
         children: [
-          SizedBox(
-            width: 52,
-            child: Text(
-              band.freqLabel,
-              style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
-              textAlign: TextAlign.right,
+          ExcludeSemantics(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(minWidth: 52),
+              child: Text(
+                band.freqLabel,
+                style: const TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w600,
+                ),
+                textAlign: TextAlign.right,
+              ),
             ),
           ),
           Expanded(
-            child: AbsorbPointer(
-              absorbing: !_enabled,
-              child: Opacity(
-                opacity: _enabled ? 1.0 : 0.4,
+            child: MergeSemantics(
+              child: Semantics(
+                label: 'Bande ${band.freqLabel}',
                 child: Slider(
                   value: levelDb.clamp(band.minLevelDb, band.maxLevelDb),
                   min: band.minLevelDb,
                   max: band.maxLevelDb,
                   divisions: (band.maxLevelDb - band.minLevelDb).round(),
+                  semanticFormatterCallback: _formatDb,
                   activeColor: color,
                   onChanged: _enabled
                       ? (v) => _setBandLevel(band.index, v)
@@ -247,14 +261,16 @@ class _EqualizerPageState extends State<EqualizerPage> {
               ),
             ),
           ),
-          SizedBox(
-            width: 52,
-            child: Text(
-              '${levelDb >= 0 ? '+' : ''}${levelDb.toStringAsFixed(0)} dB',
-              style: TextStyle(
-                fontSize: 12,
-                fontWeight: FontWeight.w600,
-                color: color,
+          ExcludeSemantics(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(minWidth: 52),
+              child: Text(
+                levelLabel,
+                style: TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w600,
+                  color: color,
+                ),
               ),
             ),
           ),

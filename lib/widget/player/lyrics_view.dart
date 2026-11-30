@@ -30,10 +30,12 @@ class LyricsHint extends StatelessWidget {
     return Row(
       mainAxisAlignment: MainAxisAlignment.center,
       children: [
-        Icon(
-          showingLyrics ? Icons.image : Icons.lyrics_outlined,
-          size: 14,
-          color: color,
+        ExcludeSemantics(
+          child: Icon(
+            showingLyrics ? Icons.image : Icons.lyrics_outlined,
+            size: 14,
+            color: color,
+          ),
         ),
         const SizedBox(width: 4),
         Text(
@@ -68,11 +70,18 @@ class _LyricsViewState extends State<LyricsView> {
   final ScrollController _scroll = ScrollController();
   late final StreamSubscription<Duration> _sub;
   int _current = -1;
+  bool _disableAnimations = false;
 
   @override
   void initState() {
     super.initState();
     _sub = widget.positionStream.listen(_onPosition);
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _disableAnimations = MediaQuery.disableAnimationsOf(context);
   }
 
   @override
@@ -93,11 +102,15 @@ class _LyricsViewState extends State<LyricsView> {
     if (!_scroll.hasClients || index < 0) return;
     final target = (index * _itemHeight - (_viewHeight - _itemHeight) / 2)
         .clamp(0.0, _scroll.position.maxScrollExtent);
-    _scroll.animateTo(
-      target,
-      duration: const Duration(milliseconds: 300),
-      curve: Curves.easeOut,
-    );
+    if (_disableAnimations) {
+      _scroll.jumpTo(target);
+    } else {
+      _scroll.animateTo(
+        target,
+        duration: const Duration(milliseconds: 300),
+        curve: Curves.easeOut,
+      );
+    }
   }
 
   @override

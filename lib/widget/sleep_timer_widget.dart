@@ -102,19 +102,27 @@ class _SleepTimerWidgetState extends State<SleepTimerWidget> {
       builder: (context, deadline, _) {
         final remaining = deadline?.difference(DateTime.now());
         final active = remaining != null;
-        final color = active
+        final scheme = Theme.of(context).colorScheme;
+        final iconColor = active
             ? PlayerColors.of(context).timerActive
-            : Theme.of(context).colorScheme.onSurfaceVariant;
+            : scheme.onSurfaceVariant;
+        // Le texte actif reste en onSurface : `secondary` n'atteint pas 4,5:1
+        // sur toutes les pochettes.
+        final textColor = active ? scheme.onSurface : scheme.onSurfaceVariant;
         return TextButton.icon(
           onPressed: _showSheet,
-          icon: Icon(Icons.bedtime, size: 18, color: color),
+          icon: Icon(Icons.bedtime, size: 18, color: iconColor),
           label: Text(
             active
                 ? formatDuration(
                     Duration(seconds: (remaining.inMilliseconds / 1000).ceil()),
                   )
                 : "Veille",
-            style: TextStyle(color: color, fontSize: 13),
+            style: TextStyle(
+              color: textColor,
+              fontSize: 13,
+              fontWeight: active ? FontWeight.w600 : null,
+            ),
           ),
           style: TextButton.styleFrom(
             padding: const EdgeInsets.symmetric(horizontal: 8),

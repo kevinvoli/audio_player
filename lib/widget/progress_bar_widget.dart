@@ -4,6 +4,7 @@ import 'package:audio_player/services/player_service.dart';
 import 'package:audio_player/theme/app_theme.dart';
 import 'package:audio_player/utils/formatters.dart';
 import 'package:audio_player/utils/playback_logic.dart';
+import 'package:audio_player/widget/common/player_icon_button.dart';
 
 class ProgressBar extends StatelessWidget {
   final audioService = PlayerService();
@@ -96,6 +97,10 @@ class _PositionSliderState extends State<_PositionSlider> {
                           ),
                           value: displayed.clamp(0.0, bounds.max),
                           max: bounds.max,
+                          semanticFormatterCallback: (v) => durationSemantics(
+                            Duration(milliseconds: v.round()),
+                            duration ?? Duration.zero,
+                          ),
                           onChanged: canSeek
                               ? (v) => setState(() => _dragValue = v)
                               : null,
@@ -147,13 +152,15 @@ class _PositionSliderState extends State<_PositionSlider> {
         Container(width: _markerWidth, height: 18, color: color),
         Positioned(
           top: -16,
-          child: Text(
-            label,
-            style: TextStyle(
-              fontSize: 12,
-              height: 1,
-              fontWeight: FontWeight.bold,
-              color: Theme.of(context).colorScheme.onSurface,
+          child: ExcludeSemantics(
+            child: Text(
+              label,
+              style: TextStyle(
+                fontSize: 12,
+                height: 1,
+                fontWeight: FontWeight.bold,
+                color: Theme.of(context).colorScheme.onSurface,
+              ),
             ),
           ),
         ),
@@ -183,25 +190,28 @@ class _LoopButtons extends StatelessWidget {
     return Row(
       mainAxisAlignment: MainAxisAlignment.center,
       children: [
-        IconButton(
+        PlayerIconButton(
+          icon: Icons.playlist_add_check_circle,
+          tooltip: 'Point A',
+          size: 24,
+          color: loopColors.loopStart,
           onPressed: () => abLoop.setStart(player.position),
-          icon: Icon(
-            Icons.playlist_add_check_circle,
-            color: loopColors.loopStart,
-          ),
         ),
         const SizedBox(width: 10),
-        IconButton(
+        PlayerIconButton(
+          icon: Icons.playlist_add_circle,
+          tooltip: 'Point B',
+          size: 24,
+          color: loopColors.loopEnd,
           onPressed: () => abLoop.setEnd(player.position),
-          icon: Icon(Icons.playlist_add_circle, color: loopColors.loopEnd),
         ),
         const SizedBox(width: 10),
-        IconButton(
+        PlayerIconButton(
+          icon: Icons.restart_alt,
+          tooltip: 'Effacer la boucle',
+          size: 24,
+          color: Theme.of(context).colorScheme.onSurfaceVariant,
           onPressed: abLoop.clear,
-          icon: Icon(
-            Icons.restart_alt,
-            color: Theme.of(context).colorScheme.onSurfaceVariant,
-          ),
         ),
       ],
     );

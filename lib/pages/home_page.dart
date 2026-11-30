@@ -38,17 +38,37 @@ class HomePageState extends State<HomePage>
 
   Song? _song;
   bool _showLyrics = false;
+  bool _playing = false;
+  bool _reduceMotion = false;
 
   @override
   void initState() {
     super.initState();
     _song = audioService.currentSong;
     _dominantColor.updateFor(_song);
-    _playingSub = audioService.player.playingStream.listen(
-      (playing) => playing ? _rotation.repeat() : _rotation.stop(),
-    );
+    _playingSub = audioService.player.playingStream.listen((playing) {
+      _playing = playing;
+      _syncRotation();
+    });
     _indexSub = audioService.stableIndexStream.listen((_) => _syncSong());
     audioService.queue.addListener(_syncSong);
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _reduceMotion = MediaQuery.disableAnimationsOf(context);
+    _syncRotation();
+  }
+
+  void _syncRotation() {
+    if (_playing && !_reduceMotion) {
+      if (!_rotation.isAnimating) _rotation.repeat();
+    } else if (_reduceMotion) {
+      _rotation.value = 0;
+    } else {
+      _rotation.stop();
+    }
   }
 
   @override
@@ -153,7 +173,12 @@ class HomePageState extends State<HomePage>
     }
     return RotationTransition(
       turns: _rotation,
-      child: ArtworkThumbnail(song: song, size: 200, radius: 100),
+      child: ArtworkThumbnail(
+        song: song,
+        size: 200,
+        radius: 100,
+        semanticLabel: 'Pochette : ${song.displayTitle}',
+      ),
     );
   }
 
@@ -177,7 +202,9 @@ class HomePageState extends State<HomePage>
               }
             },
             child: AnimatedSwitcher(
-              duration: const Duration(milliseconds: 300),
+              duration: _reduceMotion
+                  ? Duration.zero
+                  : const Duration(milliseconds: 300),
               child: _buildArtwork(song),
             ),
           ),

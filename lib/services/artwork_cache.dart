@@ -3,11 +3,11 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:isolate';
 import 'dart:math';
-import 'dart:typed_data';
 
 import 'package:audio_metadata_reader/audio_metadata_reader.dart';
 import 'package:audio_player/model/song.dart';
 import 'package:audio_player/utils/lru_cache.dart';
+import 'package:flutter/foundation.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 
@@ -137,8 +137,14 @@ class ArtworkBytesCache {
   static const defaultCapacity = 50;
   static const defaultConcurrency = 3;
 
+  static final ArtworkBytesCache _shared = ArtworkBytesCache();
+
+  /// Remplace [shared] dans les tests de widgets (aucune lecture réelle).
+  @visibleForTesting
+  static ArtworkBytesCache? debugOverride;
+
   /// Instance de l'application.
-  static final ArtworkBytesCache shared = ArtworkBytesCache();
+  static ArtworkBytesCache get shared => debugOverride ?? _shared;
 
   final ArtworkBytesReader _read;
   final LruCache<String, Uint8List?> _cache;
