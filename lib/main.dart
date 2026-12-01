@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:audio_player/learning/learning_settings.dart';
 import 'package:audio_player/services/equalizer_service.dart';
 import 'package:audio_player/services/player_service.dart';
 import 'package:audio_player/services/theme_controller.dart';
@@ -11,6 +12,7 @@ import 'package:just_audio_background/just_audio_background.dart';
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await loadThemeMode();
+  await loadLearningSettings();
 
   // Doit précéder tout accès à PlayerService() : le singleton crée son
   // AudioPlayer à la construction, qui doit passer par la plateforme de fond.
