@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:audio_player/model/playlist.dart';
 import 'package:audio_player/pages/playlist_detail_page.dart';
 import 'package:audio_player/services/player_service.dart';
@@ -24,7 +26,7 @@ class _PlaylistsPageState extends State<PlaylistsPage> {
   @override
   void initState() {
     super.initState();
-    _load();
+    unawaited(_load());
   }
 
   Future<void> _load() async {
@@ -161,8 +163,8 @@ class _PlaylistsPageState extends State<PlaylistsPage> {
           ),
           PopupMenuButton<String>(
             onSelected: (v) {
-              if (v == 'rename') _renamePlaylist(p);
-              if (v == 'delete') _deletePlaylist(p);
+              if (v == 'rename') unawaited(_renamePlaylist(p));
+              if (v == 'delete') unawaited(_deletePlaylist(p));
             },
             itemBuilder: (_) => [
               const PopupMenuItem(value: 'rename', child: Text("Renommer")),
@@ -180,7 +182,7 @@ class _PlaylistsPageState extends State<PlaylistsPage> {
       onTap: () async {
         await Navigator.push(
           context,
-          MaterialPageRoute(
+          MaterialPageRoute<void>(
             builder: (_) => PlaylistDetailPage(playlistId: p.id),
           ),
         );

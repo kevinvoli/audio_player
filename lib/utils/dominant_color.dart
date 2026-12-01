@@ -41,8 +41,7 @@ Future<Color?> extractDominantColor(Uint8List bytes) async {
 /// pixels très sombres ou très clairs (fonds noirs et blancs), sauf si c'est
 /// tout ce que contient l'image. `null` si aucun pixel n'est retenu.
 Color? dominantColorFromRgba(Uint8List rgba) =>
-    _dominant(rgba, skipExtremes: true) ??
-    _dominant(rgba, skipExtremes: false);
+    _dominant(rgba, skipExtremes: true) ?? _dominant(rgba, skipExtremes: false);
 
 const int _veryDark = 32;
 const int _veryLight = 224;

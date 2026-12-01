@@ -121,15 +121,22 @@ class PlayerService {
       player.sequenceStateStream,
       sequenceOf: (s) => s.sequence,
       select: (s) => s.currentIndex,
-    ).distinct().listen((index) {
-      final length = _queue.value.length;
-      if (_pendingLoads == 0 && index != null && index >= 0 && index < length) {
-        _currentIndex = index;
-      }
-      hasValue = true;
-      latest = index;
-      hub.add(index);
-    }, onError: hub.addError);
+    ).distinct().listen(
+      (index) {
+        final length = _queue.value.length;
+        if (_pendingLoads == 0 &&
+            index != null &&
+            index >= 0 &&
+            index < length) {
+          _currentIndex = index;
+        }
+        hasValue = true;
+        latest = index;
+        hub.add(index);
+      },
+      onError: hub.addError,
+      onDone: hub.close,
+    );
 
     return Stream<int?>.multi((controller) {
       if (hasValue) controller.add(latest);

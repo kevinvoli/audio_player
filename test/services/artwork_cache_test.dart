@@ -158,41 +158,47 @@ void main() {
       expect(artworkDir.where((path) => path.endsWith('.part')), isEmpty);
     });
 
-    test('fichier et marqueur déjà sur disque : réutilisés sans extraction',
-        () async {
-      final dir = Directory('${cache.path}${Platform.pathSeparator}artwork')
-        ..createSync();
-      final withArt = stablePathHash('/musique/a.mp3');
-      final withoutArt = stablePathHash('/musique/b.mp3');
-      File('${dir.path}${Platform.pathSeparator}$withArt.png')
-          .writeAsBytesSync([4, 5]);
-      File('${dir.path}${Platform.pathSeparator}$withoutArt.none')
-          .writeAsBytesSync([]);
+    test(
+      'fichier et marqueur déjà sur disque : réutilisés sans extraction',
+      () async {
+        final dir = Directory('${cache.path}${Platform.pathSeparator}artwork')
+          ..createSync();
+        final withArt = stablePathHash('/musique/a.mp3');
+        final withoutArt = stablePathHash('/musique/b.mp3');
+        File(
+          '${dir.path}${Platform.pathSeparator}$withArt.png',
+        ).writeAsBytesSync([4, 5]);
+        File(
+          '${dir.path}${Platform.pathSeparator}$withoutArt.none',
+        ).writeAsBytesSync([]);
 
-      final uri = await resolve('/musique/a.mp3');
+        final uri = await resolve('/musique/a.mp3');
 
-      expect(uri!.path, endsWith('$withArt.png'));
-      expect(await resolve('/musique/b.mp3'), isNull);
-      expect(extractions, isEmpty);
-    });
+        expect(uri!.path, endsWith('$withArt.png'));
+        expect(await resolve('/musique/b.mp3'), isNull);
+        expect(extractions, isEmpty);
+      },
+    );
 
-    test('dossier cache demandé à chaque appel mais listé une seule fois',
-        () async {
-      setArtwork('/musique/a.mp3');
-      await resolve('/musique/a.mp3');
-      final file = File.fromUri((await resolve('/musique/a.mp3'))!);
-      final sibling = File(
-        '${file.parent.path}${Platform.pathSeparator}'
-        '${stablePathHash('/musique/z.mp3')}.jpg',
-      )..writeAsBytesSync([1]);
+    test(
+      'dossier cache demandé à chaque appel mais listé une seule fois',
+      () async {
+        setArtwork('/musique/a.mp3');
+        await resolve('/musique/a.mp3');
+        final file = File.fromUri((await resolve('/musique/a.mp3'))!);
+        final sibling = File(
+          '${file.parent.path}${Platform.pathSeparator}'
+          '${stablePathHash('/musique/z.mp3')}.jpg',
+        )..writeAsBytesSync([1]);
 
-      // Créé hors de l'application après le listage : non vu, donc extrait.
-      expect(sibling.existsSync(), isTrue);
-      setArtwork('/musique/z.mp3', bytes: const [8]);
-      await resolve('/musique/z.mp3');
+        // Créé hors de l'application après le listage : non vu, donc extrait.
+        expect(sibling.existsSync(), isTrue);
+        setArtwork('/musique/z.mp3', bytes: const [8]);
+        await resolve('/musique/z.mp3');
 
-      expect(extractions, ['/musique/a.mp3', '/musique/z.mp3']);
-    });
+        expect(extractions, ['/musique/a.mp3', '/musique/z.mp3']);
+      },
+    );
 
     test('échec du dossier cache : null, sans exception', () async {
       final uri = await artworkFileUri(
@@ -258,25 +264,25 @@ void main() {
   });
 
   group('readArtworkBytes', () {
-    Future<Uint8List?> read(
-      String path, {
-      ArtworkExtractor? extract,
-    }) => readArtworkBytes(
-      path,
-      cacheDirectory: () async => cache,
-      extract: extract ?? fakeExtract,
-      runInBackground: _inline,
+    Future<Uint8List?> read(String path, {ArtworkExtractor? extract}) =>
+        readArtworkBytes(
+          path,
+          cacheDirectory: () async => cache,
+          extract: extract ?? fakeExtract,
+          runInBackground: _inline,
+        );
+
+    test(
+      'fichier déjà écrit pour la notification : relu sans extraction',
+      () async {
+        setArtwork('/musique/a.mp3', bytes: const [1, 2, 3]);
+        await resolve('/musique/a.mp3');
+        extractions.clear();
+
+        expect(await read('/musique/a.mp3'), [1, 2, 3]);
+        expect(extractions, isEmpty);
+      },
     );
-
-    test('fichier déjà écrit pour la notification : relu sans extraction',
-        () async {
-      setArtwork('/musique/a.mp3', bytes: const [1, 2, 3]);
-      await resolve('/musique/a.mp3');
-      extractions.clear();
-
-      expect(await read('/musique/a.mp3'), [1, 2, 3]);
-      expect(extractions, isEmpty);
-    });
 
     test('marqueur .none : null sans extraction', () async {
       await resolve('/musique/a.mp3');
@@ -425,9 +431,7 @@ void main() {
         },
       );
 
-      final futures = [
-        for (var i = 0; i < 8; i++) bytesCache.bytesFor('p$i'),
-      ];
+      final futures = [for (var i = 0; i < 8; i++) bytesCache.bytesFor('p$i')];
       await pumpEventQueue();
       expect(gates.keys, unorderedEquals(['p0', 'p1', 'p2']));
 

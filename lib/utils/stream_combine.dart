@@ -19,7 +19,7 @@ Stream<T> combineLatest2<A, B, T>(
   var open = 2;
 
   void closeIfDone() {
-    if (--open == 0) controller.close();
+    if (--open == 0) unawaited(controller.close());
   }
 
   controller = StreamController<T>(

@@ -48,7 +48,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
     super.initState();
     FavoritesService.preload();
     _song = audioService.currentSong;
-    _dominantColor.updateFor(_song);
+    unawaited(_dominantColor.updateFor(_song));
     _indexSub = audioService.stableIndexStream.listen((_) => _syncSong());
     audioService.queue.addListener(_syncSong);
   }
@@ -56,7 +56,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
   @override
   void dispose() {
     audioService.queue.removeListener(_syncSong);
-    _indexSub.cancel();
+    unawaited(_indexSub.cancel());
     _dominantColor.dispose();
     super.dispose();
   }
@@ -73,7 +73,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
       _song = song;
       _showLyrics = false;
     });
-    _dominantColor.updateFor(song);
+    unawaited(_dominantColor.updateFor(song));
   }
 
   // Retire cette route précisément : un `pop` fermerait l'écran qui la
@@ -98,9 +98,9 @@ class _PlayerScreenState extends State<PlayerScreen> {
   void _onArtworkSwipe(DragEndDetails details) {
     final velocity = details.primaryVelocity ?? 0;
     if (velocity < -_swipeVelocity) {
-      audioService.seekToNext();
+      unawaited(audioService.seekToNext());
     } else if (velocity > _swipeVelocity) {
-      audioService.seekToPrevious();
+      unawaited(audioService.seekToPrevious());
     }
   }
 

@@ -61,8 +61,8 @@ class AbLoopController {
   }
 
   void dispose() {
-    _positionSub.cancel();
-    _sourceSub.cancel();
+    unawaited(_positionSub.cancel());
+    unawaited(_sourceSub.cancel());
     loop.dispose();
   }
 }

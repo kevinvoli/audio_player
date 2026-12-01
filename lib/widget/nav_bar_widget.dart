@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:audio_player/pages/library_page.dart';
 import 'package:audio_player/pages/playlists_page.dart';
 import 'package:audio_player/services/player_service.dart';
@@ -24,9 +26,11 @@ class NavBarWidgetState extends State<NavBarWidget> {
   void _openPlayer() {
     if (_playerOpen) return;
     _playerOpen = true;
-    Navigator.of(
-      context,
-    ).push(PlayerRoute.of(context)).whenComplete(() => _playerOpen = false);
+    unawaited(
+      Navigator.of(
+        context,
+      ).push(PlayerRoute.of(context)).whenComplete(() => _playerOpen = false),
+    );
   }
 
   @override

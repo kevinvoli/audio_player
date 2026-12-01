@@ -63,11 +63,11 @@ class _ProgressBarState extends State<ProgressBar> {
                     alignment: Alignment.centerLeft,
                     children: [
                       SliderTheme(
-                        data: SliderThemeData(
-                          thumbShape: const RoundSliderThumbShape(
+                        data: const SliderThemeData(
+                          thumbShape: RoundSliderThumbShape(
                             enabledThumbRadius: 8,
                           ),
-                          overlayShape: const RoundSliderOverlayShape(
+                          overlayShape: RoundSliderOverlayShape(
                             overlayRadius: _overlayRadius,
                           ),
                           trackHeight: 4,

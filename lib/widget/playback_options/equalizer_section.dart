@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:audio_player/pages/equalizer_page.dart';
 import 'package:audio_player/services/equalizer_service.dart';
 import 'package:audio_player/widget/playback_options/options_section.dart';
@@ -25,9 +27,11 @@ class EqualizerSection extends StatelessWidget {
         onTap: () {
           final navigator = Navigator.of(context);
           navigator.pop();
-          navigator.push(
-            MaterialPageRoute<void>(
-              builder: (_) => EqualizerPage(service: service),
+          unawaited(
+            navigator.push(
+              MaterialPageRoute<void>(
+                builder: (_) => EqualizerPage(service: service),
+              ),
             ),
           );
         },

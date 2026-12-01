@@ -261,9 +261,8 @@ class EqualizerService {
   }
 
   Future<void> release() async {
-    final subscription = _subscription;
+    await _subscription?.cancel();
     _subscription = null;
-    await subscription?.cancel();
     _attached = false;
     try {
       await _channel.invokeMethod<void>('release');

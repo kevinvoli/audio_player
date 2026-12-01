@@ -29,7 +29,7 @@ class _EqualizerPageState extends State<EqualizerPage> {
   void initState() {
     super.initState();
     if (_service.isAndroid) {
-      _load();
+      unawaited(_load());
     } else {
       _loading = false;
       _error = "Égaliseur disponible sur Android uniquement.";

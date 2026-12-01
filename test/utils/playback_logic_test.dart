@@ -228,6 +228,7 @@ void main() {
     tearDown(() async {
       unawaited(controller.close());
       await sub.asFuture<void>();
+      await sub.cancel();
     });
 
     Future<void> emit(_FakeState s) async {

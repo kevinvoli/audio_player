@@ -59,7 +59,7 @@ class _LyricsViewState extends State<LyricsView> {
 
   @override
   void dispose() {
-    _sub.cancel();
+    unawaited(_sub.cancel());
     _scroll.dispose();
     super.dispose();
   }
@@ -78,10 +78,12 @@ class _LyricsViewState extends State<LyricsView> {
     if (_disableAnimations) {
       _scroll.jumpTo(target);
     } else {
-      _scroll.animateTo(
-        target,
-        duration: const Duration(milliseconds: 300),
-        curve: Curves.easeOut,
+      unawaited(
+        _scroll.animateTo(
+          target,
+          duration: const Duration(milliseconds: 300),
+          curve: Curves.easeOut,
+        ),
       );
     }
   }

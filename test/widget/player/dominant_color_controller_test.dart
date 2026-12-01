@@ -145,7 +145,7 @@ void main() {
         extract: extractByTag,
       )..value = blue;
 
-      controller.updateFor(songA);
+      unawaited(controller.updateFor(songA));
       async.elapse(const Duration(milliseconds: 1999));
       expect(controller.value, blue);
 
@@ -169,9 +169,9 @@ void main() {
         extract: extractByTag,
       );
 
-      controller.updateFor(songA);
+      unawaited(controller.updateFor(songA));
       async.elapse(const Duration(milliseconds: 500));
-      controller.updateFor(songA);
+      unawaited(controller.updateFor(songA));
       async.flushMicrotasks();
       expect(controller.value, red);
 
@@ -189,7 +189,7 @@ void main() {
         extract: extractByTag,
       );
 
-      controller.updateFor(songA);
+      unawaited(controller.updateFor(songA));
       async.elapse(const Duration(milliseconds: 1500));
       slow.complete(bytesA);
       async.flushMicrotasks();

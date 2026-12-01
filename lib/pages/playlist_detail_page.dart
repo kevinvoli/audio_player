@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:audio_player/model/playlist.dart';
 import 'package:audio_player/model/song.dart';
 import 'package:audio_player/services/player_service.dart';
@@ -26,7 +28,7 @@ class _PlaylistDetailPageState extends State<PlaylistDetailPage> {
   @override
   void initState() {
     super.initState();
-    _load();
+    unawaited(_load());
   }
 
   Future<void> _load() async {
