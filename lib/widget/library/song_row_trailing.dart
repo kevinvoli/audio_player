@@ -1,9 +1,10 @@
 import 'package:audio_player/widget/common/favorite_icon_button.dart';
 import 'package:audio_player/widget/common/menu_icon_button.dart';
+import 'package:audio_player/widget/common/queue_actions.dart';
 import 'package:audio_player/widget/pulsing_bars_widget.dart';
 import 'package:flutter/material.dart';
 
-enum _RowAction { addToPlaylist, toggleFavorite, remove }
+enum _RowAction { playNext, addToQueue, addToPlaylist, toggleFavorite, remove }
 
 class SongRowTrailing extends StatelessWidget {
   final bool isFavorite;
@@ -13,6 +14,8 @@ class SongRowTrailing extends StatelessWidget {
 
   /// Le menu « ⋮ » n'apparaît que si l'une de ces actions est fournie : c'est
   /// l'alternative accessible au glissement et à l'appui long.
+  final VoidCallback? onPlayNext;
+  final VoidCallback? onAddToQueue;
   final VoidCallback? onAddToPlaylist;
   final VoidCallback? onRemove;
 
@@ -25,12 +28,22 @@ class SongRowTrailing extends StatelessWidget {
     required this.onToggleFavorite,
     required this.isCurrent,
     required this.isPlaying,
+    this.onPlayNext,
+    this.onAddToQueue,
     this.onAddToPlaylist,
     this.onRemove,
     this.songTitle,
   });
 
+  bool get _hasMenu =>
+      onPlayNext != null ||
+      onAddToQueue != null ||
+      onAddToPlaylist != null ||
+      onRemove != null;
+
   void _onSelected(_RowAction action) => switch (action) {
+    _RowAction.playNext => onPlayNext?.call(),
+    _RowAction.addToQueue => onAddToQueue?.call(),
     _RowAction.addToPlaylist => onAddToPlaylist?.call(),
     _RowAction.toggleFavorite => onToggleFavorite(),
     _RowAction.remove => onRemove?.call(),
@@ -47,13 +60,23 @@ class SongRowTrailing extends StatelessWidget {
           onPressed: onToggleFavorite,
           compact: true,
         ),
-        if (onAddToPlaylist != null || onRemove != null)
+        if (_hasMenu)
           MenuIconButton<_RowAction>(
             tooltip: songTitle == null
                 ? 'Options du morceau'
                 : 'Options de « $songTitle »',
             onSelected: _onSelected,
             itemBuilder: (_) => [
+              if (onPlayNext != null)
+                PopupMenuItem(
+                  value: _RowAction.playNext,
+                  child: Text(QueueAction.playNext.label),
+                ),
+              if (onAddToQueue != null)
+                PopupMenuItem(
+                  value: _RowAction.addToQueue,
+                  child: Text(QueueAction.addToQueue.label),
+                ),
               if (onAddToPlaylist != null)
                 const PopupMenuItem(
                   value: _RowAction.addToPlaylist,

@@ -74,7 +74,7 @@ void main() {
   }
 
   Future<void> openPlayer(WidgetTester tester) async {
-    await tester.tap(find.byType(MiniPlayerWidget));
+    await tapMiniPlayer(tester);
     await settleRoute(tester);
   }
 
@@ -184,9 +184,9 @@ void main() {
   ) async {
     await pumpNav(tester, songs: buildSongs(3));
 
-    await tester.tap(find.byType(MiniPlayerWidget));
+    await tapMiniPlayer(tester);
     await tester.pump(const Duration(milliseconds: 50));
-    await tester.tap(find.byType(MiniPlayerWidget), warnIfMissed: false);
+    await tapMiniPlayer(tester, warnIfMissed: false);
     await settleRoute(tester);
 
     expect(find.byType(PlayerScreen), findsOneWidget);
@@ -421,7 +421,7 @@ void main() {
         ],
       );
       await openPlayer(tester);
-      await tester.tap(find.text('Paroles'));
+      await tapLyricsButton(tester);
       await tester.pump(const Duration(milliseconds: 400));
       expect(find.byType(LyricsView), findsOneWidget);
 

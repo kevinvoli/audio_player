@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'package:audio_player/utils/playback_logic.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 class SessionSnapshot {
@@ -10,6 +11,7 @@ class SessionSnapshot {
     this.shuffle = false,
     this.loopMode = defaultLoopMode,
     this.speed = 1.0,
+    this.shuffleOrder,
   });
 
   static const defaultLoopMode = 'off';
@@ -23,8 +25,15 @@ class SessionSnapshot {
     final shuffle = json['shuffle'];
     final loopMode = json['loopMode'];
     final speed = json['speed'];
+    final order = json['shuffleOrder'];
+    final restoredPaths = paths is List
+        ? paths.whereType<String>().toList()
+        : const <String>[];
+    final restoredOrder = order is List
+        ? order.whereType<int>().toList()
+        : null;
     return SessionSnapshot(
-      paths: paths is List ? paths.whereType<String>().toList() : const [],
+      paths: restoredPaths,
       currentPath: path is String ? path : null,
       currentIndex: index is int && index >= 0 ? index : 0,
       positionMs: position is int && position >= 0 ? position : 0,
@@ -35,6 +44,11 @@ class SessionSnapshot {
       speed: speed is num && speed.isFinite && speed > 0
           ? speed.toDouble()
           : 1.0,
+      shuffleOrder:
+          restoredOrder != null &&
+              isPermutationOf(restoredOrder, restoredPaths.length)
+          ? restoredOrder
+          : null,
     );
   }
 
@@ -50,6 +64,10 @@ class SessionSnapshot {
   final String loopMode;
   final double speed;
 
+  /// Ordre de lecture aléatoire (positions vers index de [paths]), absent hors
+  /// mode aléatoire.
+  final List<int>? shuffleOrder;
+
   Map<String, dynamic> toJson() => {
     'paths': paths,
     'currentPath': currentPath,
@@ -58,6 +76,7 @@ class SessionSnapshot {
     'shuffle': shuffle,
     'loopMode': loopMode,
     'speed': speed,
+    if (shuffleOrder != null) 'shuffleOrder': shuffleOrder,
   };
 }
 

@@ -40,6 +40,8 @@ void main() {
     List<Song>? shown,
     ValueChanged<Song>? onRemove,
     ValueChanged<Song>? onAddToPlaylist,
+    ValueChanged<Song>? onPlayNext,
+    ValueChanged<Song>? onAddToQueue,
     ValueChanged<String>? onToggleFavorite,
     double textScale = 1,
     int currentIndex = 1,
@@ -61,6 +63,8 @@ void main() {
                 onToggleFavorite: (path) => onToggleFavorite?.call(path),
                 onTap: (_) {},
                 onAddToPlaylist: (song) => onAddToPlaylist?.call(song),
+                onPlayNext: onPlayNext,
+                onAddToQueue: onAddToQueue,
                 onRemove: (song) {
                   onRemove?.call(song);
                   setState(() => visible.remove(song));
@@ -156,6 +160,44 @@ void main() {
       await choose(tester, 2, 'Ajouter à une playlist');
 
       expect(added, [songs[2]]);
+    });
+
+    testWidgets('« Lire ensuite » reçoit le morceau de la ligne', (
+      tester,
+    ) async {
+      final next = <Song>[];
+      final queued = <Song>[];
+      await pumpList(tester, onPlayNext: next.add, onAddToQueue: queued.add);
+
+      await choose(tester, 5, 'Lire ensuite');
+
+      expect(next, [songs[5]]);
+      expect(queued, isEmpty);
+    });
+
+    testWidgets('« Ajouter à la file » reçoit le morceau de la ligne', (
+      tester,
+    ) async {
+      final next = <Song>[];
+      final queued = <Song>[];
+      await pumpList(tester, onPlayNext: next.add, onAddToQueue: queued.add);
+
+      await choose(tester, 6, 'Ajouter à la file');
+
+      expect(queued, [songs[6]]);
+      expect(next, isEmpty);
+    });
+
+    testWidgets('sans rappels de file : entrées absentes du menu', (
+      tester,
+    ) async {
+      await pumpList(tester);
+
+      await tester.tap(find.byTooltip('Options de « Titre 0 »'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Lire ensuite'), findsNothing);
+      expect(find.text('Ajouter à la file'), findsNothing);
     });
 
     testWidgets('l’appui long reste disponible', (tester) async {

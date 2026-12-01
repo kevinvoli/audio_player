@@ -15,6 +15,7 @@ void registerAudioFallbacks() {
   registerFallbackValue(FakeAudioSource());
   registerFallbackValue(Duration.zero);
   registerFallbackValue(LoopMode.off);
+  registerFallbackValue(DefaultShuffleOrder());
 }
 
 /// Banc d'essai : `AudioPlayer` mocké avec des stubs minimaux, plus un flux
@@ -47,15 +48,22 @@ class PlayerHarness {
         any(),
         initialIndex: any(named: 'initialIndex'),
         initialPosition: any(named: 'initialPosition'),
+        shuffleOrder: any(named: 'shuffleOrder'),
       ),
     ).thenAnswer((_) async => null);
-    when(() => player.setAudioSources(any())).thenAnswer((_) async => null);
+    when(
+      () => player.setAudioSources(
+        any(),
+        shuffleOrder: any(named: 'shuffleOrder'),
+      ),
+    ).thenAnswer((_) async => null);
     when(() => player.pause()).thenAnswer((_) async {});
     when(() => player.play()).thenAnswer((_) async {});
     when(() => player.stop()).thenAnswer((_) async {});
     when(() => player.clearAudioSources()).thenAnswer((_) async {});
     when(() => player.removeAudioSourceAt(any())).thenAnswer((_) async {});
     when(() => player.insertAudioSource(any(), any())).thenAnswer((_) async {});
+    when(() => player.moveAudioSource(any(), any())).thenAnswer((_) async {});
     when(
       () => player.seek(any(), index: any(named: 'index')),
     ).thenAnswer((_) async {});
@@ -65,6 +73,7 @@ class PlayerHarness {
     when(() => player.setLoopMode(any())).thenAnswer((_) async {});
     when(() => player.setSpeed(any())).thenAnswer((_) async {});
     when(() => player.shuffleModeEnabled).thenReturn(false);
+    when(() => player.shuffleIndices).thenReturn(const <int>[]);
     when(() => player.loopMode).thenReturn(LoopMode.off);
     when(() => player.speed).thenReturn(1.0);
     when(() => player.seekToNext()).thenAnswer((_) async {});

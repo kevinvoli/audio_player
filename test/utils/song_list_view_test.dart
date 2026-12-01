@@ -452,6 +452,35 @@ void main() {
     });
   });
 
+  group('indexOfSongOrPath', () {
+    final first = buildSong(path: '/x.mp3', title: 'X1');
+    final second = buildSong(path: '/x.mp3', title: 'X2');
+    final other = buildSong(path: '/y.mp3', title: 'Y');
+
+    test('instance présente : son index', () {
+      expect(indexOfSongOrPath([other, first, second], first), 1);
+    });
+
+    test('chemin dupliqué : la seconde instance garde son propre index', () {
+      expect(indexOfSongOrPath([first, second], second), 1);
+    });
+
+    test('autre instance du même chemin : première occurrence', () {
+      final reloaded = buildSong(path: '/x.mp3', title: 'X rechargé');
+
+      expect(indexOfSongOrPath([other, first, second], reloaded), 1);
+    });
+
+    test("l'identité l'emporte sur une occurrence antérieure du chemin", () {
+      expect(indexOfSongOrPath([first, other, second], second), 2);
+    });
+
+    test('absent ou liste vide : -1', () {
+      expect(indexOfSongOrPath([first, second], other), -1);
+      expect(indexOfSongOrPath(const [], first), -1);
+    });
+  });
+
   group('QueueIndexCache', () {
     test('même liste : table réutilisée', () {
       final cache = QueueIndexCache();

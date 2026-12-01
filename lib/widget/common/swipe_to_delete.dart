@@ -10,7 +10,14 @@ class SwipeToDelete extends StatelessWidget {
   /// façon synchrone (liste à hauteur de ligne fixe).
   final Duration? resizeDuration;
 
+  /// Refuse le balayage en renvoyant `false` : la ligne revient en place.
+  final Future<bool> Function()? confirmDismiss;
+
   static const Duration defaultResizeDuration = Duration(milliseconds: 300);
+
+  /// Part de la largeur à franchir pour retirer la ligne (0,4 par défaut dans
+  /// Flutter : trop loin pour un glissement lent au pouce).
+  static const double dismissThreshold = 0.25;
 
   const SwipeToDelete({
     super.key,
@@ -18,6 +25,7 @@ class SwipeToDelete extends StatelessWidget {
     required this.child,
     required this.onDismissed,
     this.resizeDuration = defaultResizeDuration,
+    this.confirmDismiss,
   });
 
   @override
@@ -26,6 +34,7 @@ class SwipeToDelete extends StatelessWidget {
     return Dismissible(
       key: ValueKey(itemKey),
       direction: DismissDirection.endToStart,
+      dismissThresholds: const {DismissDirection.endToStart: dismissThreshold},
       background: Container(
         alignment: Alignment.centerRight,
         padding: const EdgeInsets.only(right: 20),
@@ -33,6 +42,7 @@ class SwipeToDelete extends StatelessWidget {
         child: Icon(Icons.delete, color: scheme.onError),
       ),
       resizeDuration: resizeDuration,
+      confirmDismiss: confirmDismiss == null ? null : (_) => confirmDismiss!(),
       onDismissed: (_) => onDismissed(),
       child: child,
     );

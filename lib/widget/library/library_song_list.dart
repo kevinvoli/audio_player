@@ -1,12 +1,10 @@
 import 'package:audio_player/model/song.dart';
 import 'package:audio_player/services/player_service.dart';
-import 'package:audio_player/utils/stream_combine.dart';
+import 'package:audio_player/utils/current_playback.dart';
 import 'package:audio_player/widget/common/song_tile.dart';
 import 'package:audio_player/widget/common/swipe_to_delete.dart';
 import 'package:audio_player/widget/library/song_row_trailing.dart';
 import 'package:flutter/material.dart';
-
-typedef _Playback = ({int? index, bool playing});
 
 class LibrarySongList extends StatefulWidget {
   /// Vue affichée (filtrée / triée).
@@ -16,6 +14,8 @@ class LibrarySongList extends StatefulWidget {
   final ValueChanged<int> onTap;
   final ValueChanged<Song> onAddToPlaylist;
   final ValueChanged<Song> onRemove;
+  final ValueChanged<Song>? onPlayNext;
+  final ValueChanged<Song>? onAddToQueue;
   final PlayerService? service;
 
   const LibrarySongList({
@@ -26,6 +26,8 @@ class LibrarySongList extends StatefulWidget {
     required this.onTap,
     required this.onAddToPlaylist,
     required this.onRemove,
+    this.onPlayNext,
+    this.onAddToQueue,
     this.service,
   });
 
@@ -39,14 +41,13 @@ class _LibrarySongListState extends State<LibrarySongList> {
   static const _dividerHeight = 1.0;
 
   late final PlayerService _service = widget.service ?? PlayerService();
-  late final Stream<_Playback> _playback =
-      combineLatest2<int?, bool, _Playback>(
-        _service.stableIndexStream,
-        _service.player.playingStream,
-        (index, playing) => (index: index, playing: playing),
-        initialA: _service.currentIndex,
-        initialB: _service.player.playing,
-      ).distinct();
+  late final Stream<CurrentPlayback> _playback = currentPlaybackStream(
+    _service,
+  );
+
+  // Pendant le chargement d'une autre file, un retrait ne viserait plus la
+  // file affichée.
+  Future<bool> _canDismiss() async => !_service.isLoadingQueue.value;
 
   @override
   Widget build(BuildContext context) {
@@ -54,7 +55,7 @@ class _LibrarySongListState extends State<LibrarySongList> {
     final textScale = MediaQuery.textScalerOf(context).scale(14) / 14;
     final tileHeight = _tileHeight * (textScale < 1 ? 1 : textScale);
 
-    return StreamBuilder<_Playback>(
+    return StreamBuilder<CurrentPlayback>(
       stream: _playback,
       initialData: (
         index: _service.currentIndex,
@@ -75,6 +76,7 @@ class _LibrarySongListState extends State<LibrarySongList> {
               children: [
                 SwipeToDelete(
                   itemKey: song.path,
+                  confirmDismiss: _canDismiss,
                   onDismissed: () => widget.onRemove(song),
                   // Lignes de hauteur fixe : pas de rétrécissement animé, qui
                   // laisserait un trou avant le saut de la liste. onRemove
@@ -95,6 +97,12 @@ class _LibrarySongListState extends State<LibrarySongList> {
                         isCurrent: isCurrent,
                         isPlaying: playing,
                         songTitle: song.displayTitle,
+                        onPlayNext: widget.onPlayNext == null
+                            ? null
+                            : () => widget.onPlayNext!(song),
+                        onAddToQueue: widget.onAddToQueue == null
+                            ? null
+                            : () => widget.onAddToQueue!(song),
                         onAddToPlaylist: () => widget.onAddToPlaylist(song),
                         onRemove: () => widget.onRemove(song),
                       ),

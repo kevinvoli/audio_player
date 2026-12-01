@@ -142,7 +142,7 @@ void main() {
       await pumpMini(tester);
       final mini = tester.getRect(find.byType(ArtworkThumbnail));
 
-      await tester.tap(find.byType(MiniPlayerWidget));
+      await tapMiniPlayer(tester);
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 100));
 
@@ -167,7 +167,7 @@ void main() {
       await pumpMini(tester);
       expect(find.byIcon(Icons.music_note), findsNothing);
 
-      await tester.tap(find.byType(MiniPlayerWidget));
+      await tapMiniPlayer(tester);
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 100));
 
@@ -186,7 +186,7 @@ void main() {
       tester,
     ) async {
       await pumpMini(tester);
-      await tester.tap(find.byType(MiniPlayerWidget));
+      await tapMiniPlayer(tester);
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 800));
       final big = tester.getRect(find.byType(ArtworkThumbnail).last);

@@ -14,10 +14,12 @@ import 'package:audio_player/widget/player/lyrics_toggle_button.dart';
 import 'package:audio_player/widget/player/lyrics_view.dart';
 import 'package:audio_player/widget/player/player_close_gesture.dart';
 import 'package:audio_player/widget/player/player_header.dart';
+import 'package:audio_player/widget/player/queue_button.dart';
 import 'package:audio_player/widget/player/track_info.dart';
 import 'package:audio_player/widget/player_controls.dart';
 import 'package:audio_player/widget/playback_options_sheet.dart';
 import 'package:audio_player/widget/progress_bar_widget.dart';
+import 'package:audio_player/widget/queue_sheet.dart';
 import 'package:audio_player/widget/shuffle_repeat_widget.dart';
 import 'package:flutter/material.dart';
 
@@ -92,6 +94,8 @@ class _PlayerScreenState extends State<PlayerScreen> {
   // Le contexte de l'état est au-dessus de `ArtworkForeground` : la feuille
   // garde le thème de l'application.
   void _openOptions() => showPlaybackOptionsSheet(context);
+
+  void _openQueue() => unawaited(showQueueSheet(context));
 
   void _toggleLyrics() => setState(() => _showLyrics = !_showLyrics);
 
@@ -272,13 +276,20 @@ class _PlayerScreenState extends State<PlayerScreen> {
               leading: ShuffleButton(),
               trailing: RepeatButton(),
             ),
-            if (hasLyrics) ...[
-              const SizedBox(height: 8),
-              LyricsToggleButton(
-                showing: _showLyrics,
-                onPressed: _toggleLyrics,
-              ),
-            ],
+            const SizedBox(height: 8),
+            Wrap(
+              alignment: WrapAlignment.center,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              spacing: 8,
+              children: [
+                QueueButton(onPressed: _openQueue),
+                if (hasLyrics)
+                  LyricsToggleButton(
+                    showing: _showLyrics,
+                    onPressed: _toggleLyrics,
+                  ),
+              ],
+            ),
           ],
         ),
       ),

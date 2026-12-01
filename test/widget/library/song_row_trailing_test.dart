@@ -9,6 +9,8 @@ void main() {
     WidgetTester tester, {
     bool isFavorite = false,
     VoidCallback? onToggleFavorite,
+    VoidCallback? onPlayNext,
+    VoidCallback? onAddToQueue,
     VoidCallback? onAddToPlaylist,
     VoidCallback? onRemove,
     String? songTitle,
@@ -20,6 +22,8 @@ void main() {
         onToggleFavorite: onToggleFavorite ?? () {},
         isCurrent: false,
         isPlaying: false,
+        onPlayNext: onPlayNext,
+        onAddToQueue: onAddToQueue,
         onAddToPlaylist: onAddToPlaylist,
         onRemove: onRemove,
         songTitle: songTitle,
@@ -95,5 +99,88 @@ void main() {
 
     expect(find.text('Retirer'), findsNothing);
     expect(find.text('Ajouter à une playlist'), findsOneWidget);
+  });
+
+  group('actions de file', () {
+    Future<List<String>> menuLabels(WidgetTester tester) async {
+      await tester.tap(find.byTooltip('Options du morceau'));
+      await tester.pumpAndSettle();
+      return [
+        for (final item in tester.widgetList<PopupMenuItem<Object?>>(
+          find.byWidgetPredicate((w) => w is PopupMenuItem),
+        ))
+          (item.child! as Text).data!,
+      ];
+    }
+
+    testWidgets('sans rappel de file : aucune entrée de file', (tester) async {
+      await pumpTrailing(tester, onAddToPlaylist: () {});
+
+      final labels = await menuLabels(tester);
+
+      expect(labels, isNot(contains('Lire ensuite')));
+      expect(labels, isNot(contains('Ajouter à la file')));
+    });
+
+    testWidgets('les deux entrées précèdent les autres actions', (
+      tester,
+    ) async {
+      await pumpTrailing(
+        tester,
+        onPlayNext: () {},
+        onAddToQueue: () {},
+        onAddToPlaylist: () {},
+        onRemove: () {},
+      );
+
+      expect(await menuLabels(tester), [
+        'Lire ensuite',
+        'Ajouter à la file',
+        'Ajouter à une playlist',
+        'Ajouter aux favoris',
+        'Retirer',
+      ]);
+    });
+
+    testWidgets('« Lire ensuite » seule suffit à afficher le menu', (
+      tester,
+    ) async {
+      await pumpTrailing(tester, onPlayNext: () {});
+
+      expect(await menuLabels(tester), ['Lire ensuite', 'Ajouter aux favoris']);
+    });
+
+    testWidgets('« Ajouter à la file » seule suffit à afficher le menu', (
+      tester,
+    ) async {
+      await pumpTrailing(tester, onAddToQueue: () {});
+
+      expect(await menuLabels(tester), [
+        'Ajouter à la file',
+        'Ajouter aux favoris',
+      ]);
+    });
+
+    testWidgets('chaque entrée appelle son seul rappel', (tester) async {
+      final calls = <String>[];
+      await pumpTrailing(
+        tester,
+        onToggleFavorite: () => calls.add('favori'),
+        onPlayNext: () => calls.add('ensuite'),
+        onAddToQueue: () => calls.add('file'),
+        onAddToPlaylist: () => calls.add('playlist'),
+        onRemove: () => calls.add('retirer'),
+        songTitle: 'A',
+      );
+
+      for (final label in ['Lire ensuite', 'Ajouter à la file']) {
+        await tester.tap(find.byTooltip('Options de « A »'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text(label));
+        await tester.pumpAndSettle();
+      }
+
+      expect(calls, ['ensuite', 'file']);
+    });
   });
 }

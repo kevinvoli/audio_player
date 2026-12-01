@@ -1,8 +1,12 @@
+import 'dart:async';
+
 import 'package:audio_player/model/song.dart';
 import 'package:audio_player/services/player_service.dart';
 import 'package:audio_player/widget/common/artwork_thumbnail.dart';
 import 'package:audio_player/widget/common/current_artwork_hero.dart';
+import 'package:audio_player/widget/common/player_icon_button.dart';
 import 'package:audio_player/widget/player_controls.dart';
+import 'package:audio_player/widget/queue_sheet.dart';
 import 'package:flutter/material.dart';
 
 class MiniPlayerWidget extends StatelessWidget {
@@ -132,6 +136,14 @@ class MiniPlayerWidget extends StatelessWidget {
                                   ),
                                   const PlayerControls(
                                     size: PlayerControlsSize.compact,
+                                  ),
+                                  PlayerIconButton(
+                                    icon: Icons.queue_music,
+                                    tooltip: queueSheetLabel,
+                                    size: 28,
+                                    compact: true,
+                                    onPressed: () =>
+                                        unawaited(showQueueSheet(context)),
                                   ),
                                 ],
                               ),

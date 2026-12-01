@@ -6,7 +6,9 @@ import 'package:audio_player/services/player_service.dart';
 import 'package:audio_player/services/playlist_service.dart';
 import 'package:audio_player/services/song_loader.dart';
 import 'package:audio_player/widget/common/empty_state.dart';
+import 'package:audio_player/widget/common/menu_icon_button.dart';
 import 'package:audio_player/widget/common/playback_error.dart';
+import 'package:audio_player/widget/common/queue_actions.dart';
 import 'package:audio_player/widget/common/song_tile.dart';
 import 'package:audio_player/widget/common/swipe_to_delete.dart';
 import 'package:flutter/material.dart';
@@ -107,6 +109,19 @@ class _PlaylistDetailPageState extends State<PlaylistDetailPage> {
                   child: SongTile(
                     song: song,
                     onTap: restoring ? null : () => _playFrom(i),
+                    trailing: MenuIconButton<QueueAction>(
+                      tooltip: "Options de « ${song.displayTitle} »",
+                      enabled: !restoring,
+                      onSelected: (action) => unawaited(
+                        applyQueueAction(
+                          context,
+                          PlayerService(),
+                          action,
+                          song,
+                        ),
+                      ),
+                      itemBuilder: (_) => queueActionMenuItems(),
+                    ),
                   ),
                 );
               },

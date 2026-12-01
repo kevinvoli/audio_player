@@ -108,11 +108,94 @@ void main() {
     test('fromJson accepte une vitesse entière', () {
       expect(SessionSnapshot.fromJson(const {'speed': 2}).speed, 2.0);
     });
+
+    group('shuffleOrder', () {
+      const shuffled = SessionSnapshot(
+        paths: ['/a.mp3', '/b.mp3', '/c.mp3'],
+        shuffle: true,
+        shuffleOrder: [2, 0, 1],
+      );
+
+      test('toJson : absent sans ordre', () {
+        expect(full.toJson().containsKey('shuffleOrder'), isFalse);
+      });
+
+      test('toJson : présent avec un ordre', () {
+        expect(shuffled.toJson()['shuffleOrder'], [2, 0, 1]);
+      });
+
+      test('aller-retour toJson / fromJson', () {
+        final restored = SessionSnapshot.fromJson(
+          jsonDecode(jsonEncode(shuffled.toJson())) as Map<String, dynamic>,
+        );
+
+        expect(restored.shuffleOrder, [2, 0, 1]);
+      });
+
+      test('session existante sans la clé : null', () {
+        expect(SessionSnapshot.fromJson(full.toJson()).shuffleOrder, isNull);
+      });
+
+      test("fromJson : ordre qui n'est pas une liste : null", () {
+        final snapshot = SessionSnapshot.fromJson(const {
+          'paths': ['/a.mp3'],
+          'shuffleOrder': 'x',
+        });
+
+        expect(snapshot.shuffleOrder, isNull);
+      });
+
+      test('fromJson : ordre de mauvaise longueur : null', () {
+        final snapshot = SessionSnapshot.fromJson(const {
+          'paths': ['/a.mp3', '/b.mp3', '/c.mp3'],
+          'shuffleOrder': [1, 0],
+        });
+
+        expect(snapshot.shuffleOrder, isNull);
+      });
+
+      test('fromJson : doublon ou index hors bornes : null', () {
+        for (final order in [
+          [0, 0, 1],
+          [0, 1, 3],
+          [0, 1, -1],
+        ]) {
+          final snapshot = SessionSnapshot.fromJson({
+            'paths': const ['/a.mp3', '/b.mp3', '/c.mp3'],
+            'shuffleOrder': order,
+          });
+
+          expect(snapshot.shuffleOrder, isNull, reason: '$order');
+        }
+      });
+
+      test('fromJson : élément non entier : null', () {
+        final snapshot = SessionSnapshot.fromJson(const {
+          'paths': ['/a.mp3', '/b.mp3'],
+          'shuffleOrder': [1, 'x'],
+        });
+
+        expect(snapshot.shuffleOrder, isNull);
+      });
+    });
   });
 
   group('PersistenceService', () {
     test('sans données : null', () async {
       expect(await PersistenceService.loadSession(), isNull);
+    });
+
+    test("saveSession / loadSession conservent l'ordre aléatoire", () async {
+      const snapshot = SessionSnapshot(
+        paths: ['/a.mp3', '/b.mp3', '/c.mp3'],
+        shuffle: true,
+        shuffleOrder: [1, 2, 0],
+      );
+      await PersistenceService.saveSession(snapshot);
+
+      final loaded = await PersistenceService.loadSession();
+
+      expect(loaded?.shuffleOrder, [1, 2, 0]);
     });
 
     test('aller-retour saveSession / loadSession', () async {

@@ -6,6 +6,7 @@ class MenuIconButton<T> extends StatelessWidget {
   final PopupMenuItemBuilder<T> itemBuilder;
   final PopupMenuItemSelected<T> onSelected;
   final IconData icon;
+  final bool enabled;
 
   const MenuIconButton({
     super.key,
@@ -13,6 +14,7 @@ class MenuIconButton<T> extends StatelessWidget {
     required this.itemBuilder,
     required this.onSelected,
     this.icon = Icons.more_vert,
+    this.enabled = true,
   });
 
   @override
@@ -20,6 +22,7 @@ class MenuIconButton<T> extends StatelessWidget {
     return PopupMenuButton<T>(
       icon: Icon(icon),
       tooltip: tooltip,
+      enabled: enabled,
       style: IconButton.styleFrom(
         minimumSize: const Size.square(kMinInteractiveDimension),
       ),

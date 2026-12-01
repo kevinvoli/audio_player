@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:audio_player/database/database_helper.dart';
 import 'package:audio_player/model/song.dart';
 import 'package:audio_player/pages/library_page.dart';
@@ -6,6 +8,7 @@ import 'package:audio_player/services/theme_controller.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:mocktail/mocktail.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../factories/song_factory.dart';
@@ -350,15 +353,96 @@ void main() {
       }
     });
 
-    testWidgets('trois actions proposées', (tester) async {
+    testWidgets('cinq actions proposées', (tester) async {
       await pumpPage(tester, songs: buildSongs(3));
 
       await tester.tap(find.byTooltip(optionsTooltip(1)));
       await tester.pumpAndSettle();
 
+      expect(find.text('Lire ensuite'), findsOneWidget);
+      expect(find.text('Ajouter à la file'), findsOneWidget);
       expect(find.text('Ajouter à une playlist'), findsOneWidget);
       expect(find.text('Ajouter aux favoris'), findsOneWidget);
       expect(find.text('Retirer'), findsOneWidget);
+    });
+
+    Future<void> choose(WidgetTester tester, int row, String label) async {
+      await tester.tap(find.byTooltip(optionsTooltip(row)));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(label));
+      await tester.pumpAndSettle();
+      await settleService(tester);
+    }
+
+    testWidgets(
+      '« Lire ensuite » : joué juste après le courant, avec message',
+      (tester) async {
+        final songs = buildSongs(4);
+        await pumpPage(tester, songs: songs);
+
+        await choose(tester, 3, 'Lire ensuite');
+
+        expect(find.text('« Titre 3 » sera lu ensuite'), findsOneWidget);
+        expect(h.service.queue.value, [songs[0], songs[3], songs[1], songs[2]]);
+        expect(displayedTitles(tester), [
+          'Titre 0',
+          'Titre 3',
+          'Titre 1',
+          'Titre 2',
+        ]);
+        verify(() => h.player.moveAudioSource(3, 1)).called(1);
+      },
+    );
+
+    testWidgets('« Ajouter à la file » : déplacé en fin, avec message', (
+      tester,
+    ) async {
+      final songs = buildSongs(4);
+      await pumpPage(tester, songs: songs, index: 1);
+
+      await choose(tester, 0, 'Ajouter à la file');
+
+      expect(
+        find.text("« Titre 0 » ajouté à la file d'attente"),
+        findsOneWidget,
+      );
+      expect(h.service.queue.value, [songs[1], songs[2], songs[3], songs[0]]);
+      expect(h.service.currentSong, songs[1]);
+    });
+
+    for (final action in ['Lire ensuite', 'Ajouter à la file']) {
+      testWidgets(
+        '« $action » sur le morceau courant : message, file intacte',
+        (tester) async {
+          final songs = buildSongs(3);
+          await pumpPage(tester, songs: songs, index: 1);
+          final queue = h.service.queue.value;
+          clearInteractions(h.player);
+
+          await choose(tester, 1, action);
+
+          expect(
+            find.text('« Titre 1 » est en cours de lecture'),
+            findsOneWidget,
+          );
+          expect(h.service.queue.value, same(queue));
+          verifyNever(() => h.player.moveAudioSource(any(), any()));
+          verifyNever(() => h.player.insertAudioSource(any(), any()));
+        },
+      );
+    }
+
+    testWidgets('un nouveau message remplace le précédent', (tester) async {
+      await pumpPage(tester, songs: buildSongs(4));
+
+      await choose(tester, 3, 'Lire ensuite');
+      await choose(tester, 2, 'Ajouter à la file');
+
+      expect(find.text('« Titre 3 » sera lu ensuite'), findsNothing);
+      expect(
+        find.text("« Titre 2 » ajouté à la file d'attente"),
+        findsOneWidget,
+      );
     });
 
     testWidgets('« Ajouter aux favoris » puis « Retirer des favoris »', (
@@ -400,6 +484,38 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(displayedTitles(tester), ['Titre 0', 'Titre 1', 'Titre 2']);
+    });
+
+    testWidgets("glisser pendant le chargement d'une autre file : refusé, sans "
+        'message ni doublon', (tester) async {
+      await pumpPage(tester, songs: buildSongs(3));
+      final gate = Completer<Duration?>();
+      when(
+        () => h.player.setAudioSources(
+          any(),
+          initialIndex: any(named: 'initialIndex'),
+          initialPosition: any(named: 'initialPosition'),
+          shuffleOrder: any(named: 'shuffleOrder'),
+        ),
+      ).thenAnswer((_) => gate.future);
+      final next = buildSongs(2);
+      final loading = h.service.loadQueue(next);
+      await tester.runAsync(pumpEventQueue);
+
+      await tester.drag(find.byType(ListTile).at(1), const Offset(-600, 0));
+      await tester.pumpAndSettle();
+
+      expect(displayedTitles(tester), ['Titre 0', 'Titre 1', 'Titre 2']);
+      expect(find.textContaining('supprimé'), findsNothing);
+      expect(find.text('Annuler'), findsNothing);
+      verifyNever(() => h.player.removeAudioSourceAt(any()));
+
+      gate.complete(null);
+      await tester.runAsync(() => loading);
+      await tester.pumpAndSettle();
+
+      expect(h.service.queue.value, next);
+      expect(displayedTitles(tester), ['Titre 0', 'Titre 1']);
     });
 
     testWidgets('« Ajouter à une playlist » sans playlist : message', (

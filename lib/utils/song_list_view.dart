@@ -98,6 +98,16 @@ int indexInQueue(List<Song> queue, Map<String, int> table, Song song) {
   return identical(queue[index], song) ? index : queue.indexOf(song);
 }
 
+/// Index de [song] dans [songs] : son instance d'abord, sinon la première
+/// occurrence du même chemin, -1 si absent. Une file peut porter deux fois le
+/// même chemin (session restaurée), et un morceau rechargé depuis le disque est
+/// une autre instance que celui de la file.
+int indexOfSongOrPath(List<Song> songs, Song song) {
+  final byInstance = songs.indexWhere((s) => identical(s, song));
+  if (byInstance >= 0) return byInstance;
+  return songs.indexWhere((s) => s.path == song.path);
+}
+
 /// Mémoïse [queueIndexByPath] par identité : la file du service est une liste
 /// non modifiable neuve à chaque changement.
 class QueueIndexCache {

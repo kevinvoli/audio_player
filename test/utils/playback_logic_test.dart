@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math';
 
 import 'package:audio_player/model/ab_loop.dart';
 import 'package:audio_player/utils/playback_logic.dart';
@@ -282,6 +283,193 @@ void main() {
       await emit(_FakeState(['b'], 0, Object()));
       await emit(_FakeState(['c'], 0, Object()));
       expect(emitted, ['a']);
+    });
+  });
+
+  group('indexAfterMove', () {
+    int after(int current, int from, int to) =>
+        indexAfterMove(currentIndex: current, from: from, to: to);
+
+    test('le morceau courant déplacé suit sa destination', () {
+      expect(after(2, 2, 0), 0);
+      expect(after(2, 2, 4), 4);
+    });
+
+    test("déplacement d'avant vers après le courant : décalé vers le bas", () {
+      expect(after(2, 0, 4), 1);
+      expect(after(2, 1, 2), 1);
+    });
+
+    test("déplacement d'après vers avant le courant : décalé vers le haut", () {
+      expect(after(2, 4, 0), 3);
+      expect(after(2, 3, 2), 3);
+    });
+
+    test("déplacement de part et d'autre du même côté : inchangé", () {
+      expect(after(4, 0, 3), 4);
+      expect(after(0, 2, 4), 0);
+      expect(after(1, 3, 2), 1);
+    });
+
+    test('aucune permutation ne perd le morceau courant', () {
+      for (var current = 0; current < 5; current++) {
+        for (var from = 0; from < 5; from++) {
+          for (var to = 0; to < 5; to++) {
+            final queue = List<int>.generate(5, (i) => i);
+            queue.insert(to, queue.removeAt(from));
+            expect(
+              queue[after(current, from, to)],
+              current,
+              reason: 'courant $current, $from vers $to',
+            );
+          }
+        }
+      }
+    });
+  });
+
+  group('identityOrder', () {
+    test('0 à length - 1', () {
+      expect(identityOrder(4), [0, 1, 2, 3]);
+      expect(identityOrder(0), isEmpty);
+    });
+  });
+
+  group('shuffledOrder', () {
+    test('permutation de 0 à length - 1', () {
+      for (final length in [0, 1, 2, 10]) {
+        expect(
+          isPermutationOf(shuffledOrder(length, random: Random(1)), length),
+          isTrue,
+          reason: '$length',
+        );
+      }
+    });
+
+    test('first en tête, quel que soit le tirage', () {
+      for (var seed = 0; seed < 20; seed++) {
+        final order = shuffledOrder(8, first: 5, random: Random(seed));
+
+        expect(order.first, 5, reason: 'graine $seed');
+        expect(isPermutationOf(order, 8), isTrue, reason: 'graine $seed');
+      }
+    });
+
+    test('first hors bornes : ordre tiré sans contrainte', () {
+      expect(isPermutationOf(shuffledOrder(4, first: 9), 4), isTrue);
+    });
+
+    test("mélange réellement (pas toujours l'identité)", () {
+      final orders = {
+        for (var seed = 0; seed < 5; seed++)
+          shuffledOrder(8, random: Random(seed)).join(','),
+      };
+
+      expect(orders.length, greaterThan(1));
+      expect(orders, isNot({'0,1,2,3,4,5,6,7'}));
+    });
+  });
+
+  group('isPermutationOf', () {
+    test('permutations valides', () {
+      expect(isPermutationOf(const [], 0), isTrue);
+      expect(isPermutationOf(const [0], 1), isTrue);
+      expect(isPermutationOf(const [2, 0, 1], 3), isTrue);
+    });
+
+    test('mauvaise longueur', () {
+      expect(isPermutationOf(const [0, 1], 3), isFalse);
+      expect(isPermutationOf(const [0, 1, 2], 2), isFalse);
+    });
+
+    test('doublon', () {
+      expect(isPermutationOf(const [0, 1, 1], 3), isFalse);
+    });
+
+    test('index hors bornes', () {
+      expect(isPermutationOf(const [0, 1, 3], 3), isFalse);
+      expect(isPermutationOf(const [-1, 0, 1], 3), isFalse);
+    });
+  });
+
+  group('orderAfterRemoval', () {
+    test("retire l'index et décale les suivants", () {
+      expect(orderAfterRemoval(const [2, 0, 3, 1], 1), [1, 0, 2]);
+    });
+
+    test('retrait du premier et du dernier index', () {
+      expect(orderAfterRemoval(const [0, 1, 2], 0), [0, 1]);
+      expect(orderAfterRemoval(const [0, 1, 2], 2), [0, 1]);
+    });
+
+    test('dernier morceau : ordre vide', () {
+      expect(orderAfterRemoval(const [0], 0), isEmpty);
+    });
+
+    test('le résultat reste une permutation', () {
+      expect(
+        isPermutationOf(orderAfterRemoval(const [3, 1, 0, 2], 2), 3),
+        isTrue,
+      );
+    });
+  });
+
+  group('orderAfterInsertion', () {
+    test('index inséré placé à la position demandée, suivants décalés', () {
+      expect(
+        orderAfterInsertion(const [2, 0, 1], insertedIndex: 1, position: 1),
+        [3, 1, 0, 2],
+      );
+    });
+
+    test("position bornée à l'ordre", () {
+      expect(
+        orderAfterInsertion(const [1, 0], insertedIndex: 2, position: 99),
+        [1, 0, 2],
+      );
+      expect(
+        orderAfterInsertion(const [1, 0], insertedIndex: 2, position: -4),
+        [2, 1, 0],
+      );
+    });
+
+    test('ordre vide', () {
+      expect(orderAfterInsertion(const [], insertedIndex: 0, position: 0), [0]);
+    });
+
+    test("ordre identité et position égale à l'index : reste l'identité", () {
+      expect(
+        orderAfterInsertion(const [0, 1, 2], insertedIndex: 1, position: 1),
+        [0, 1, 2, 3],
+      );
+    });
+
+    test('le résultat reste une permutation', () {
+      final order = orderAfterInsertion(
+        const [3, 0, 2, 1],
+        insertedIndex: 0,
+        position: 2,
+      );
+      expect(isPermutationOf(order, 5), isTrue);
+    });
+  });
+
+  group('moveInOrder', () {
+    test("déplacement vers l'avant et vers l'arrière", () {
+      expect(moveInOrder(const [0, 1, 2, 3], 0, 2), [1, 2, 0, 3]);
+      expect(moveInOrder(const [0, 1, 2, 3], 3, 1), [0, 3, 1, 2]);
+    });
+
+    test('bornes invalides : copie inchangée', () {
+      expect(moveInOrder(const [0, 1, 2], -1, 1), [0, 1, 2]);
+      expect(moveInOrder(const [0, 1, 2], 0, 3), [0, 1, 2]);
+      expect(moveInOrder(const [], 0, 0), isEmpty);
+    });
+
+    test("ne modifie pas la liste d'origine", () {
+      const original = [0, 1, 2];
+      moveInOrder(original, 0, 2);
+      expect(original, [0, 1, 2]);
     });
   });
 }

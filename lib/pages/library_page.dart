@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:audio_player/model/import_result.dart';
 import 'package:audio_player/model/song.dart';
 import 'package:audio_player/services/player_service.dart';
@@ -8,6 +10,7 @@ import 'package:audio_player/utils/permission.dart';
 import 'package:audio_player/utils/song_list_view.dart';
 import 'package:audio_player/widget/common/empty_state.dart';
 import 'package:audio_player/widget/common/playback_error.dart';
+import 'package:audio_player/widget/common/queue_actions.dart';
 import 'package:audio_player/widget/common/storage_permission_dialog.dart';
 import 'package:audio_player/widget/library/add_to_playlist_sheet.dart';
 import 'package:audio_player/widget/library/library_app_bar.dart';
@@ -106,7 +109,7 @@ class LibraryPageState extends State<LibraryPage> {
     final queue = audioService.queue.value;
     final index = indexInQueue(queue, _queueIndex.of(queue), song);
     if (index == -1) return;
-    await audioService.removeAt(index);
+    if (!await audioService.removeAt(index)) return;
     if (!mounted) return;
     _toast(
       "« ${song.displayTitle} » supprimé",
@@ -170,6 +173,12 @@ class LibraryPageState extends State<LibraryPage> {
       onTap: (i) => _play(songs, shown[i]),
       onAddToPlaylist: (song) => showAddToPlaylistSheet(context, song),
       onRemove: _removeSong,
+      onPlayNext: (song) => unawaited(
+        applyQueueAction(context, audioService, QueueAction.playNext, song),
+      ),
+      onAddToQueue: (song) => unawaited(
+        applyQueueAction(context, audioService, QueueAction.addToQueue, song),
+      ),
     );
   }
 

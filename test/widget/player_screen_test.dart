@@ -260,7 +260,7 @@ void main() {
         songs: [_songWithLyrics()],
         theme: AppTheme.dark(),
       );
-      await tester.tap(find.text('Paroles'));
+      await tapLyricsButton(tester);
       await tester.pump(const Duration(milliseconds: 400));
 
       await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
@@ -413,13 +413,13 @@ void main() {
         final side = tester.getSize(bigArtwork());
         expect(find.byType(LyricsView), findsNothing);
 
-        await tester.tap(find.text('Paroles'));
+        await tapLyricsButton(tester);
         await tester.pump(const Duration(milliseconds: 400));
 
         expect(find.byType(LyricsView), findsOneWidget);
         expect(tester.getSize(find.byType(LyricsView)), side);
 
-        await tester.tap(find.text('Paroles'));
+        await tapLyricsButton(tester);
         await tester.pump(const Duration(milliseconds: 400));
 
         expect(find.byType(LyricsView), findsNothing);
@@ -444,7 +444,7 @@ void main() {
       await pumpPlayer(tester, songs: [_songWithLyrics()], landscape: true);
       final artwork = tester.getRect(bigArtwork());
 
-      await tester.tap(find.text('Paroles'));
+      await tapLyricsButton(tester);
       await tester.pump(const Duration(milliseconds: 400));
 
       expect(tester.getRect(find.byType(LyricsView)), artwork);
@@ -467,7 +467,7 @@ void main() {
       );
 
       expect(tester.getSemantics(find.text('Paroles')), button(toggled: false));
-      await tester.tap(find.text('Paroles'));
+      await tapLyricsButton(tester);
       await tester.pump(const Duration(milliseconds: 400));
       expect(tester.getSemantics(find.text('Paroles')), button(toggled: true));
       handle.dispose();

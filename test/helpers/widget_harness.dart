@@ -2,6 +2,8 @@ import 'package:audio_player/model/song.dart';
 import 'package:audio_player/services/artwork_cache.dart';
 import 'package:audio_player/services/player_service.dart';
 import 'package:audio_player/theme/app_theme.dart';
+import 'package:audio_player/widget/common/artwork_thumbnail.dart';
+import 'package:audio_player/widget/mini_player_widget.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:just_audio/just_audio.dart';
@@ -95,4 +97,31 @@ Future<void> pumpApp(
 Future<void> settleArtwork(WidgetTester tester) async {
   await tester.pump();
   await tester.pump();
+}
+
+/// Appuie sur la jaquette du mini-player : son centre est occupé par les
+/// boutons de lecture et de file d'attente sur un écran étroit.
+Future<void> tapMiniPlayer(WidgetTester tester, {bool warnIfMissed = true}) =>
+    tester.tap(
+      find.descendant(
+        of: find.byType(MiniPlayerWidget),
+        matching: find.byType(ArtworkThumbnail),
+      ),
+      warnIfMissed: warnIfMissed,
+    );
+
+/// Laisse avancer les opérations en attente de `PlayerService` (file
+/// d'opérations, sauvegarde) : le service est créé dans `setUp`, hors de
+/// l'horloge simulée, et n'avance qu'à un tour de la boucle réelle.
+Future<void> settleService(WidgetTester tester) async {
+  await tester.runAsync(pumpEventQueue);
+  await tester.pumpAndSettle();
+}
+
+/// Appuie sur « Paroles » après l'avoir fait défiler dans la vue : la rangée
+/// secondaire du lecteur déborde de l'écran 360x640 (police de test large).
+Future<void> tapLyricsButton(WidgetTester tester) async {
+  await tester.ensureVisible(find.text('Paroles'));
+  await tester.pump();
+  await tester.tap(find.text('Paroles'));
 }
