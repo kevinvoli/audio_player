@@ -1,11 +1,15 @@
+import 'package:audio_player/database/database_helper.dart';
 import 'package:audio_player/pages/library_page.dart';
 import 'package:audio_player/pages/player_screen.dart';
+import 'package:audio_player/pages/playlists_page.dart';
+import 'package:audio_player/services/playlist_service.dart';
 import 'package:audio_player/theme/app_theme.dart';
 import 'package:audio_player/widget/mini_player_widget.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../factories/song_factory.dart';
+import '../helpers/database_fixture.dart';
 import '../helpers/player_harness.dart';
 import '../helpers/widget_harness.dart';
 
@@ -21,7 +25,28 @@ void main() {
     );
   });
 
-  tearDown(() => h.dispose());
+  tearDown(() async {
+    await h.dispose();
+    await DatabaseHelper.resetForTest();
+  });
+
+  Future<void> pumpPlaylists(
+    WidgetTester tester,
+    ThemeData theme, {
+    List<String> playlists = const [],
+  }) async {
+    await openInMemoryDatabase(tester);
+    await tester.runAsync(() async {
+      for (final name in playlists) {
+        await PlaylistService.create(name);
+      }
+    });
+    await pumpApp(tester, const PlaylistsPage(), theme: theme);
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 100)),
+    );
+    await tester.pump();
+  }
 
   Future<void> expectGuidelines(WidgetTester tester) async {
     await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
@@ -53,6 +78,27 @@ void main() {
         await pumpApp(tester, const LibraryPage(), theme: theme);
         await settleArtwork(tester);
 
+        await expectGuidelines(tester);
+        handle.dispose();
+      });
+
+      testWidgets('PlaylistsPage avec playlists', (tester) async {
+        final handle = tester.ensureSemantics();
+
+        await pumpPlaylists(tester, theme, playlists: ['Route', 'Sport']);
+
+        expect(find.text('Route'), findsOneWidget);
+        expect(find.text('Sport'), findsOneWidget);
+        await expectGuidelines(tester);
+        handle.dispose();
+      });
+
+      testWidgets('PlaylistsPage sans playlist', (tester) async {
+        final handle = tester.ensureSemantics();
+
+        await pumpPlaylists(tester, theme);
+
+        expect(find.text('Aucune playlist'), findsOneWidget);
         await expectGuidelines(tester);
         handle.dispose();
       });

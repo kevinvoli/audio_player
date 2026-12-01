@@ -7,9 +7,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
 import '../../factories/song_factory.dart';
+import '../../helpers/database_fixture.dart';
 import '../../helpers/player_harness.dart';
 import '../../helpers/widget_harness.dart';
 
@@ -405,12 +405,7 @@ void main() {
     testWidgets('« Ajouter à une playlist » sans playlist : message', (
       tester,
     ) async {
-      sqfliteFfiInit();
-      databaseFactory = databaseFactoryFfi;
-      await DatabaseHelper.resetForTest();
-      await tester.runAsync(
-        () => DatabaseHelper.openForTest(inMemoryDatabasePath),
-      );
+      await openInMemoryDatabase(tester);
       addTearDown(DatabaseHelper.resetForTest);
       await pumpPage(tester, songs: buildSongs(2));
 

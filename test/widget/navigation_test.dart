@@ -17,9 +17,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter/semantics.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
 import '../factories/song_factory.dart';
+import '../helpers/database_fixture.dart';
 import '../helpers/player_harness.dart';
 import '../helpers/widget_harness.dart';
 
@@ -27,11 +27,7 @@ void main() {
   late WidgetHarness h;
   late int systemExits;
 
-  setUpAll(() {
-    registerAudioFallbacks();
-    sqfliteFfiInit();
-    databaseFactory = databaseFactoryFfi;
-  });
+  setUpAll(registerAudioFallbacks);
 
   setUp(() {
     FavoritesService.resetCache();
@@ -62,10 +58,7 @@ void main() {
         null,
       ),
     );
-    await tester.runAsync(() async {
-      await DatabaseHelper.resetForTest();
-      await DatabaseHelper.openForTest(inMemoryDatabasePath);
-    });
+    await openInMemoryDatabase(tester);
     if (songs != null) await h.load(tester, songs);
     await pumpApp(tester, const NavBarWidget());
     await tester.runAsync(
