@@ -1,3 +1,4 @@
+import 'package:audio_player/learning/widgets/content_profile_sheet.dart';
 import 'package:audio_player/model/song.dart';
 import 'package:audio_player/services/player_service.dart';
 import 'package:audio_player/utils/current_playback.dart';
@@ -105,6 +106,8 @@ class _LibrarySongListState extends State<LibrarySongList> {
                             : () => widget.onAddToQueue!(song),
                         onAddToPlaylist: () => widget.onAddToPlaylist(song),
                         onRemove: () => widget.onRemove(song),
+                        onLearningProfile: () =>
+                            showContentProfileSheet(context, song),
                       ),
                       onTap: () => widget.onTap(i),
                       onLongPress: () => widget.onAddToPlaylist(song),

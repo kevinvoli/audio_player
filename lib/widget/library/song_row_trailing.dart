@@ -1,10 +1,18 @@
+import 'package:audio_player/learning/learning_settings.dart';
 import 'package:audio_player/widget/common/favorite_icon_button.dart';
 import 'package:audio_player/widget/common/menu_icon_button.dart';
 import 'package:audio_player/widget/common/queue_actions.dart';
 import 'package:audio_player/widget/pulsing_bars_widget.dart';
 import 'package:flutter/material.dart';
 
-enum _RowAction { playNext, addToQueue, addToPlaylist, toggleFavorite, remove }
+enum _RowAction {
+  playNext,
+  addToQueue,
+  addToPlaylist,
+  toggleFavorite,
+  learningProfile,
+  remove,
+}
 
 class SongRowTrailing extends StatelessWidget {
   final bool isFavorite;
@@ -19,6 +27,10 @@ class SongRowTrailing extends StatelessWidget {
   final VoidCallback? onAddToPlaylist;
   final VoidCallback? onRemove;
 
+  /// Entrée « Profil d'apprentissage… », affichée seulement si le mode
+  /// apprentissage est actif à l'ouverture du menu.
+  final VoidCallback? onLearningProfile;
+
   /// Titre du morceau, pour nommer le menu (« Options de » suivi du titre).
   final String? songTitle;
 
@@ -32,6 +44,7 @@ class SongRowTrailing extends StatelessWidget {
     this.onAddToQueue,
     this.onAddToPlaylist,
     this.onRemove,
+    this.onLearningProfile,
     this.songTitle,
   });
 
@@ -46,6 +59,7 @@ class SongRowTrailing extends StatelessWidget {
     _RowAction.addToQueue => onAddToQueue?.call(),
     _RowAction.addToPlaylist => onAddToPlaylist?.call(),
     _RowAction.toggleFavorite => onToggleFavorite(),
+    _RowAction.learningProfile => onLearningProfile?.call(),
     _RowAction.remove => onRemove?.call(),
   };
 
@@ -88,6 +102,11 @@ class SongRowTrailing extends StatelessWidget {
                   isFavorite ? 'Retirer des favoris' : 'Ajouter aux favoris',
                 ),
               ),
+              if (onLearningProfile != null && learningEnabled.value)
+                const PopupMenuItem(
+                  value: _RowAction.learningProfile,
+                  child: Text("Profil d'apprentissage…"),
+                ),
               if (onRemove != null)
                 const PopupMenuItem(
                   value: _RowAction.remove,

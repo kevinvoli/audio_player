@@ -46,6 +46,12 @@ class ContentProfileDao {
     await db.delete(_table, where: 'song_path = ?', whereArgs: [songPath]);
   }
 
+  static Future<List<ContentProfile>> listAll() async {
+    final db = await _db;
+    final rows = await db.query(_table, orderBy: 'song_path');
+    return rows.map(ContentProfile.fromJson).toList();
+  }
+
   static Future<List<ContentProfile>> listByLanguage(String language) async {
     final db = await _db;
     final rows = await db.query(
