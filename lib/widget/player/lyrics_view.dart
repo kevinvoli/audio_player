@@ -2,22 +2,12 @@ import 'dart:async';
 
 import 'package:audio_player/theme/artwork_contrast.dart';
 import 'package:audio_player/utils/lrc_parser.dart';
+import 'package:audio_player/utils/timeline_search.dart';
 import 'package:flutter/material.dart';
 
 /// Index de la dernière ligne dont le timestamp est <= [position], ou -1.
-int lyricIndexAt(Duration position, List<LrcLine> lyrics) {
-  int lo = 0, hi = lyrics.length - 1, result = -1;
-  while (lo <= hi) {
-    final mid = (lo + hi) ~/ 2;
-    if (lyrics[mid].timestamp <= position) {
-      result = mid;
-      lo = mid + 1;
-    } else {
-      hi = mid - 1;
-    }
-  }
-  return result;
-}
+int lyricIndexAt(Duration position, List<LrcLine> lyrics) =>
+    lastIndexAtOrBefore(lyrics, position, (line) => line.timestamp);
 
 class LyricsView extends StatefulWidget {
   final List<LrcLine> lyrics;
