@@ -27,7 +27,9 @@ class SegmentBuilder {
   static const Duration maxDuration = Duration(seconds: 15);
   static const Duration defaultLastDuration = Duration(seconds: 5);
 
-  static final RegExp _strongBreak = RegExp(r'(?<=[.!?;:…])\s+');
+  static final RegExp _strongBreak = RegExp(
+    r'(?<=[.!?;:…])\s+|(?<=[。！？])(?![。！？])\s*',
+  );
   static final RegExp _weakBreak = RegExp(r'(?<=,)\s+');
 
   static SegmentBuildResult fromLrc(List<LrcLine> lines, {Duration? total}) {

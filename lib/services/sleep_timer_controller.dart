@@ -8,7 +8,14 @@ class SleepTimerController {
 
   final Future<void> Function() _onExpire;
   final ValueNotifier<DateTime?> deadline = ValueNotifier(null);
+  final StreamController<void> _expired = StreamController<void>.broadcast(
+    sync: true,
+  );
   Timer? _timer;
+
+  /// Émet à chaque expiration, avant l'appel de `onExpire`. Synchrone : un
+  /// abonné peut annuler une reprise de lecture avant la mise en pause.
+  Stream<void> get expired => _expired.stream;
 
   void start(Duration duration) {
     _timer?.cancel();
@@ -25,11 +32,13 @@ class SleepTimerController {
   Future<void> _expire() async {
     _timer = null;
     deadline.value = null;
+    _expired.add(null);
     await _onExpire();
   }
 
   void dispose() {
     _timer?.cancel();
+    unawaited(_expired.close());
     deadline.dispose();
   }
 }

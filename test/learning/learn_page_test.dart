@@ -3,6 +3,7 @@ import 'dart:io';
 
 import 'package:audio_player/learning/data/content_profile_changes.dart';
 import 'package:audio_player/learning/models/content_profile.dart';
+import 'package:audio_player/learning/pages/study_page.dart';
 import 'package:audio_player/learning/pages/learn_page.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/semantics.dart';
@@ -231,6 +232,49 @@ void main() {
     expect(h.service.currentSong?.path, b.path);
     expect(h.service.queue.value, hasLength(2));
     verify(() => h.player.play()).called(1);
+    await tester.pump();
+    expect(find.byType(StudyPage), findsOneWidget);
+  });
+
+  profileTestWidgets('double appui sur Étudier : une seule page d\'étude', (
+    tester,
+  ) async {
+    await start(tester);
+    final a = fixture.song('a.mp3', title: 'Alpha');
+    await h.load(tester, [a]);
+    await fixture.seed(tester, [
+      ContentProfile(songPath: a.path, kind: ContentKind.speech),
+    ]);
+    await showPage(tester);
+    clearInteractions(h.player);
+    final gate = Completer<Duration?>();
+    when(
+      () => h.player.setAudioSources(
+        any(),
+        initialIndex: any(named: 'initialIndex'),
+        initialPosition: any(named: 'initialPosition'),
+        shuffleOrder: any(named: 'shuffleOrder'),
+      ),
+    ).thenAnswer((_) => gate.future);
+
+    await tester.tap(find.text('Étudier'));
+    await tester.runAsync(pumpEventQueue);
+    await tester.tap(find.text('Étudier'));
+    await tester.runAsync(pumpEventQueue);
+    gate.complete(null);
+    await tester.runAsync(pumpEventQueue);
+    await tester.pump();
+    await tester.pump();
+
+    expect(find.byType(StudyPage, skipOffstage: false), findsOneWidget);
+    verify(
+      () => h.player.setAudioSources(
+        any(),
+        initialIndex: any(named: 'initialIndex'),
+        initialPosition: any(named: 'initialPosition'),
+        shuffleOrder: any(named: 'shuffleOrder'),
+      ),
+    ).called(1);
   });
 
   profileTestWidgets('erreur de lecture : message, puis Réessayer', (
@@ -355,6 +399,7 @@ void main() {
 
       expect(tester.takeException(), isNull);
       expect(find.text('Lecture impossible'), findsOneWidget);
+      expect(find.byType(StudyPage), findsNothing);
     },
   );
 

@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:audio_player/learning/data/content_profile_changes.dart';
 import 'package:audio_player/learning/data/content_profile_dao.dart';
 import 'package:audio_player/learning/models/content_profile.dart';
+import 'package:audio_player/learning/pages/study_page.dart';
 import 'package:audio_player/learning/widgets/content_profile_labels.dart';
 import 'package:audio_player/model/song.dart';
 import 'package:audio_player/services/player_service.dart';
@@ -29,6 +30,7 @@ class _LearnPageState extends State<LearnPage> {
   Map<String, bool> _fileExists = const {};
   bool _failed = false;
   int _loadId = 0;
+  bool _opening = false;
   CefrLevel? _levelFilter;
   bool _undefinedFilter = false;
 
@@ -92,10 +94,20 @@ class _LearnPageState extends State<LearnPage> {
       });
 
   Future<void> _study(List<Song> queue, int index) async {
+    if (_opening) return;
+    _opening = true;
     try {
       await _service.loadQueue(queue, initialIndex: index, autoplay: true);
+      if (!mounted) return;
+      unawaited(
+        Navigator.of(
+          context,
+        ).push(MaterialPageRoute<void>(builder: (_) => const StudyPage())),
+      );
     } on PlayerException {
       if (mounted) showPlaybackError(context);
+    } finally {
+      _opening = false;
     }
   }
 

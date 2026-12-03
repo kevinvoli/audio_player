@@ -249,6 +249,30 @@ void main() {
       expect(result.segments[1].end, _ms(40000));
     });
 
+    test('ponctuation CJK forte sans espace : coupe sans partie vide', () {
+      const text = '你好吗？我很好。。谢谢你！再见';
+      final result = SegmentBuilder.fromLrc([
+        _line(0, text),
+        _line(30000, 'Suite'),
+      ]);
+
+      final parts = result.segments.sublist(0, result.segments.length - 1);
+      expect(parts.map((s) => s.text), ['你好吗？', '我很好。。', '谢谢你！', '再见']);
+      expect(parts.every((s) => s.text.isNotEmpty), isTrue);
+      expect(parts.last.end, _ms(30000));
+      expect(result.overlongIndexes, isEmpty);
+      _expectContiguous(result.segments);
+    });
+
+    test('ponctuation CJK finale : pas de segment vide', () {
+      final result = SegmentBuilder.fromLrc([
+        _line(0, '你好吗？我很好。'),
+        _line(30000, 'Suite'),
+      ]);
+
+      expect(result.segments.map((s) => s.text), ['你好吗？', '我很好。', 'Suite']);
+    });
+
     test('ponctuation forte prioritaire sur les virgules', () {
       final result = SegmentBuilder.fromLrc([
         _line(0, 'Un, deux, trois. Quatre, cinq'),

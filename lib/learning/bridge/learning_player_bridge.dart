@@ -19,6 +19,9 @@ abstract interface class LearningPlayerBridge {
   Future<void> setSpeed(double speed);
   ValueListenable<AbLoop?> get abLoop;
   void clearAbLoop();
+
+  /// Émet quand la minuterie de sommeil expire.
+  Stream<void> get sleepTimerExpired;
 }
 
 class PlayerServiceBridge implements LearningPlayerBridge {
@@ -114,4 +117,7 @@ class PlayerServiceBridge implements LearningPlayerBridge {
 
   @override
   void clearAbLoop() => _service.abLoop.clear();
+
+  @override
+  Stream<void> get sleepTimerExpired => _service.sleepTimer.expired;
 }

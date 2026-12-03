@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:audio_player/services/sleep_timer_controller.dart';
 import 'package:fake_async/fake_async.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -111,6 +113,30 @@ void main() {
         async.elapse(const Duration(seconds: 10));
 
         expect(values, [true, false]);
+        c.dispose();
+      });
+    });
+
+    test("expired : émis à l'expiration avant onExpire, pas à cancel", () {
+      fakeAsync((async) {
+        final events = <String>[];
+        final c = SleepTimerController(
+          onExpire: () async {
+            events.add('onExpire');
+          },
+        );
+        final sub = c.expired.listen((_) => events.add('expired'));
+
+        c.start(const Duration(seconds: 10));
+        c.cancel();
+        async.elapse(const Duration(seconds: 20));
+        expect(events, isEmpty);
+
+        c.start(const Duration(seconds: 10));
+        async.elapse(const Duration(seconds: 10));
+        expect(events, ['expired', 'onExpire']);
+
+        unawaited(sub.cancel());
         c.dispose();
       });
     });

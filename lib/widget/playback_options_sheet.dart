@@ -1,3 +1,4 @@
+import 'package:audio_player/learning/widgets/study_section.dart';
 import 'package:audio_player/services/equalizer_service.dart';
 import 'package:audio_player/widget/playback_options/ab_loop_section.dart';
 import 'package:audio_player/widget/playback_options/equalizer_section.dart';
@@ -37,6 +38,7 @@ class PlaybackOptionsSheet extends StatelessWidget {
           const SpeedSection(),
           const SleepTimerSection(),
           const AbLoopSection(),
+          const StudySection(),
           EqualizerSection(service: equalizer),
         ],
       ),
